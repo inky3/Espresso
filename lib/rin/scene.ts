@@ -4,7 +4,7 @@
  * replies match what the user actually sees.
  */
 
-export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "pajamas";
+export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "afterdarkoff" | "pajamas";
 export const ROOMS = [
   { id: "kitchen", label: "Kitchen" },
   { id: "bedroom", label: "Bedroom" },
@@ -17,7 +17,7 @@ export function outfitArt(outfit: string): OutfitArt {
   if (outfit === "relaxed") return "hoodie";
   if (outfit === "homewear") return "shirt";
   if (outfit === "pajamas" || outfit === "sleepwear") return "pajamas";
-  if (outfit === "afterdark") return "afterdark";
+  if (outfit === "afterdark" || outfit === "afterdarkoff") return outfit;
   if (outfit === "casualloose" || outfit === "casualoff") return outfit;
   return "casual";
 }
@@ -28,7 +28,8 @@ const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
   casualoff: "a fitted white camisole and the dark brown pleated skirt, your cream sweater off",
   hoodie: "an oversized charcoal-gray hoodie with the hood down and black lounge shorts",
   shirt: "an oversized white button-up shirt slipping off one shoulder, with short gray lounge shorts underneath",
-  afterdark: "a cropped black hoodie left unzipped over a black bra and matching lingerie, with thigh garter straps",
+  afterdark: "a black cropped hoodie shrug with an open front over a black triangle bra, matching black panties, black thigh-high stockings and thigh garter rings",
+  afterdarkoff: "only your black triangle bra and matching panties, black thigh-high stockings and thigh garter rings, your hoodie shrug off",
   pajamas: "soft white pinstriped short-sleeve pajamas with matching shorts tied with a little bow, barefoot",
 };
 
@@ -43,7 +44,7 @@ export function isNightAt(date = new Date()) {
 }
 
 /** Outfits Rin can choose for herself (catalogue IDs that have artwork). */
-export const WARDROBE = ["casual", "casualloose", "casualoff", "relaxed", "homewear", "afterdark", "pajamas"] as const;
+export const WARDROBE = ["casual", "casualloose", "casualoff", "relaxed", "homewear", "afterdark", "afterdarkoff", "pajamas"] as const;
 export type WardrobeId = (typeof WARDROBE)[number];
 
 /** Faces Rin can ask for. The stage maps them to the closest existing art. */
@@ -74,6 +75,7 @@ const WARDROBE_NOTES: Record<WardrobeId, string> = {
   relaxed: `${OUTFIT_DESCRIPTIONS.hoodie} (cozy, relaxing, chilly evenings)`,
   homewear: `${OUTFIT_DESCRIPTIONS.shirt} (sleepwear: only at bedtime, late at night or when you or he are heading to bed)`,
   afterdark: `${OUTFIT_DESCRIPTIONS.afterdark} (only when things get dirty between you, whether he starts it or you do; ask him first)`,
+  afterdarkoff: `${OUTFIT_DESCRIPTIONS.afterdarkoff} (next step after After Dark, only when things are already dirty)`,
   pajamas: `${OUTFIT_DESCRIPTIONS.pajamas} (sleepwear: only at bedtime, late at night or when you or he are heading to bed)`,
 };
 
@@ -156,7 +158,9 @@ export function gateChoices(
       const hour = ctx.localTime ? Number(ctx.localTime.slice(0, 2)) : null;
       const late = hour === null ? scene.time === "night" : hour >= 21 || hour < 6;
       if (!asked && !late && !BEDTIME.test(last)) outfit = undefined;
-    } else if (outfit === "afterdark") {
+    } else if (outfit === "afterdark" || outfit === "afterdarkoff") {
+      // The shrug comes off only once she is already in After Dark (or he asks).
+      if (outfit === "afterdarkoff" && current !== "afterdark" && !asked) outfit = undefined;
       // Only in a dirty moment: his recent messages or her own reply (she may be the one who starts it).
       const recent = ctx.recent ?? ctx.userMessages.slice(-2);
       if (!ASKED_AFTERDARK.test(last) && !recent.some((m) => DIRTY.test(m))) outfit = undefined;
