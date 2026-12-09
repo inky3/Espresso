@@ -63,6 +63,14 @@ function RinPage() {
     } catch { /* storage unavailable: the scene just won't be remembered */ }
   }, [room, characterOutfit, characterExpression, manualOutfit, roomLocked]);
   // Latest manual picks, read when a reply arrives (the user may have changed them while Rin was thinking).
+  // Roleplay: a scene he sets up; sent with every message until he ends it.
+  const [roleplay, setRoleplay] = useState(() => { try { return window.localStorage.getItem("rin-roleplay") || ""; } catch { return ""; } });
+  const [sceneDraft, setSceneDraft] = useState<string | null>(null);
+  const roleplayRef = useRef(roleplay);
+  useEffect(() => {
+    roleplayRef.current = roleplay;
+    try { if (roleplay) window.localStorage.setItem("rin-roleplay", roleplay); else window.localStorage.removeItem("rin-roleplay"); } catch { /* not remembered */ }
+  }, [roleplay]);
   const manualRef = useRef({ expression: "", pose: null as PoseId | null, outfit: "" });
   useEffect(() => {
     manualRef.current = { expression: manualExpression, pose: manualPose, outfit: manualOutfit };
@@ -219,6 +227,7 @@ function RinPage() {
         body: JSON.stringify({
           greeting: true,
           scene: currentScene(),
+          ...(roleplayRef.current ? { roleplay: roleplayRef.current } : {}),
           localTime: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
           weekday: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][now.getDay()],
         }),
@@ -234,15 +243,23 @@ function RinPage() {
   };
 
   // Clears this conversation (she keeps what she knows about you) and lets her greet you again.
-  const startFresh = async () => {
-    if (!user || sending || !window.confirm("Start a fresh conversation? Rin keeps what she knows about you.")) return;
+  const resetConversation = async (nextRoleplay: string) => {
+    if (!user || sending) return;
     const token = await user.getIdToken();
     const response = await fetch("/api/rin/chat", { method: "DELETE", headers: { Authorization: "Bearer " + token } }).catch(() => null);
     if (!response?.ok) return;
+    finishReveal();
     setMessages([]);
+    roleplayRef.current = nextRoleplay;
+    setRoleplay(nextRoleplay);
+    setSceneDraft(null);
     greetedRef.current = false;
     await openSpace(user);
   };
+  const startFresh = () => { if (window.confirm("Start a fresh conversation? Rin keeps what she knows about you.")) void resetConversation(roleplay); };
+  // Starting or ending a scene clears the conversation, so the scene and real life don't mix.
+  const startRoleplay = () => { const text = (sceneDraft ?? "").trim(); if (text) void resetConversation(text); };
+  const endRoleplay = () => { if (window.confirm("End the roleplay? This clears the scene's conversation.")) void resetConversation(""); };
 
   const openSpaceRef = useRef(openSpace);
   useEffect(() => {
@@ -328,6 +345,7 @@ function RinPage() {
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
         body: JSON.stringify({
           localTime: `${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`,
+          ...(roleplayRef.current ? { roleplay: roleplayRef.current } : {}),
           messages: nextMessages.slice(-20),
           scene: currentScene(),
         }),
@@ -483,8 +501,24 @@ function RinPage() {
                 <span className="font-mono text-[9px] uppercase tracking-[0.25em] text-zinc-400">Conversation <span className="ml-2 text-zinc-600 lg:hidden">{mobileChatOpen ? "Close" : "Open chat"}</span></span>
                 <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-[#c6a45b]" /><span className="text-zinc-500 lg:hidden">{mobileChatOpen ? "⌄" : "⌃"}</span></span>
               </button>
-              <button type="button" onClick={startFresh} disabled={sending} className={`${mobileChatOpen ? "block" : "hidden"} rounded-full border border-white/10 px-3 py-1.5 text-[10px] text-zinc-400 transition-colors hover:border-white/25 hover:text-white disabled:opacity-50 lg:block`}>Start fresh</button>
+              <div className={`${mobileChatOpen ? "flex" : "hidden"} gap-2 lg:flex`}>
+                {roleplay ? (
+                  <button type="button" onClick={endRoleplay} disabled={sending} title={roleplay} className="rounded-full border px-3 py-1.5 text-[10px] transition-colors disabled:opacity-50 border-[#c6a45b]/40 text-[#d5bd88] hover:border-[#c6a45b]">Roleplay · End</button>
+                ) : (
+                  <button type="button" onClick={() => setSceneDraft((d) => (d === null ? "" : null))} disabled={sending} className="rounded-full border px-3 py-1.5 text-[10px] transition-colors disabled:opacity-50 border-white/10 text-zinc-400 hover:border-white/25 hover:text-white">Roleplay</button>
+                )}
+                <button type="button" onClick={startFresh} disabled={sending} className="rounded-full border px-3 py-1.5 text-[10px] transition-colors disabled:opacity-50 border-white/10 text-zinc-400 hover:border-white/25 hover:text-white">Start fresh</button>
               </div>
+              </div>
+              {sceneDraft !== null && (
+                <div className={`${mobileChatOpen ? "flex" : "hidden"} mt-3 flex-col gap-2 lg:flex`}>
+                  <textarea value={sceneDraft} onChange={(e) => setSceneDraft(e.target.value)} rows={4} maxLength={1500} placeholder="Set the scene: where you are, who you both are, what's happening. e.g. We're on a beach holiday in Phuket at sunset, you're my girlfriend and we just checked into the hotel." className="w-full resize-none rounded-xl border border-white/10 bg-black/30 p-3 text-sm text-zinc-200 outline-none placeholder:text-zinc-600 focus:border-[#c6a45b]/40" />
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => setSceneDraft(null)} className="rounded-full border px-3 py-1.5 text-[10px] transition-colors disabled:opacity-50 border-white/10 text-zinc-400 hover:text-white">Cancel</button>
+                    <button type="button" onClick={startRoleplay} disabled={sending || !sceneDraft.trim()} className="rounded-full border px-3 py-1.5 text-[10px] transition-colors disabled:opacity-50 border-[#c6a45b]/40 bg-[#c6a45b]/10 text-[#d5bd88] hover:border-[#c6a45b]">Start scene</button>
+                  </div>
+                </div>
+              )}
               <div className={`${mobileChatOpen ? "flex" : "hidden"} my-5 min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1 lg:flex`} aria-live="polite">
                 {messages.length === 0 ? (
                   <div className="flex h-full min-h-[180px] flex-col items-center justify-center text-center">

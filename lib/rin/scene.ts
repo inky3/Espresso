@@ -124,7 +124,7 @@ export const DIRTY = /\b(horny|turned on|turn me on|aroused|naked|nude|undress|s
  */
 export function gateChoices(
   choice: { outfit?: WardrobeId; room?: RoomId },
-  ctx: { greeting: boolean; userMessages: string[]; scene: unknown; localTime?: string | null; recent?: string[] },
+  ctx: { greeting: boolean; roleplay?: boolean; userMessages: string[]; scene: unknown; localTime?: string | null; recent?: string[] },
 ): { outfit?: WardrobeId; room?: RoomId } {
   const scene = (ctx.scene && typeof ctx.scene === "object" ? ctx.scene : {}) as Record<string, unknown>;
   const last = ctx.userMessages.at(-1) ?? "";
@@ -133,7 +133,9 @@ export function gateChoices(
   if (outfit) {
     const current = typeof scene.outfit === "string" ? outfitArt(scene.outfit) : null;
     const asked = ASKED_OUTFIT.test(last);
-    if (ctx.greeting || outfitArt(outfit) === current) outfit = undefined;
+    if ((ctx.greeting && !ctx.roleplay) || outfitArt(outfit) === current) outfit = undefined;
+    // In roleplay the scene decides what she wears; only his manual lock still wins.
+    else if (ctx.roleplay) { if (scene.outfitLocked === true && !asked) outfit = undefined; }
     else if (scene.outfitLocked === true && !asked) outfit = undefined;
     // Everyday outfits only change when he asks; she shouldn't drift back to casual on her own.
     else if (!asked && (outfit === "casual" || outfit === "relaxed")) outfit = undefined;
