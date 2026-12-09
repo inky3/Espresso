@@ -4,7 +4,7 @@
  * replies match what the user actually sees.
  */
 
-export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "afterdarkoff" | "pajamas";
+export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "afterdarkoff" | "pajamas" | "pajamasopen";
 export const ROOMS = [
   { id: "kitchen", label: "Kitchen" },
   { id: "bedroom", label: "Bedroom" },
@@ -17,6 +17,7 @@ export function outfitArt(outfit: string): OutfitArt {
   if (outfit === "relaxed") return "hoodie";
   if (outfit === "homewear") return "shirt";
   if (outfit === "pajamas" || outfit === "sleepwear") return "pajamas";
+  if (outfit === "pajamasopen") return outfit;
   if (outfit === "afterdark" || outfit === "afterdarkoff") return outfit;
   if (outfit === "casualloose" || outfit === "casualoff") return outfit;
   return "casual";
@@ -30,7 +31,8 @@ const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
   shirt: "an oversized white button-up shirt slipping off one shoulder, with short gray lounge shorts underneath",
   afterdark: "a black cropped hoodie shrug with an open front over a black triangle bra, matching black panties, black thigh-high stockings and thigh garter rings",
   afterdarkoff: "only your black triangle bra and matching panties, black thigh-high stockings and thigh garter rings, your hoodie shrug off",
-  pajamas: "soft white pinstriped short-sleeve pajamas with matching shorts tied with a little bow, barefoot",
+  pajamas: "loose white satin short-sleeve pajamas with black piping and matching short shorts, nothing underneath, barefoot",
+  pajamasopen: "your white satin pajama shirt with the top buttons undone, slipping off one shoulder, and the matching shorts, nothing underneath, barefoot",
 };
 
 const ROOM_DESCRIPTIONS: Record<RoomId, string> = {
@@ -44,7 +46,7 @@ export function isNightAt(date = new Date()) {
 }
 
 /** Outfits Rin can choose for herself (catalogue IDs that have artwork). */
-export const WARDROBE = ["casual", "casualloose", "casualoff", "relaxed", "homewear", "afterdark", "afterdarkoff", "pajamas"] as const;
+export const WARDROBE = ["casual", "casualloose", "casualoff", "relaxed", "homewear", "afterdark", "afterdarkoff", "pajamas", "pajamasopen"] as const;
 export type WardrobeId = (typeof WARDROBE)[number];
 
 /** Faces Rin can ask for. The stage maps them to the closest existing art. */
@@ -77,6 +79,7 @@ const WARDROBE_NOTES: Record<WardrobeId, string> = {
   afterdark: `${OUTFIT_DESCRIPTIONS.afterdark} (only when things get dirty between you, whether he starts it or you do; ask him first)`,
   afterdarkoff: `${OUTFIT_DESCRIPTIONS.afterdarkoff} (next step after After Dark, only when things are already dirty)`,
   pajamas: `${OUTFIT_DESCRIPTIONS.pajamas} (sleepwear: only at bedtime, late at night or when you or he are heading to bed)`,
+  pajamasopen: `${OUTFIT_DESCRIPTIONS.pajamasopen} (next step after pajamas, only in a flirty or dirty moment in bed)`,
 };
 
 /** Builds the scene note for Rin's system prompt. Unknown values are ignored. */
@@ -145,6 +148,11 @@ export function gateChoices(
     else if (ctx.roleplay) { if (scene.outfitLocked === true && !asked) outfit = undefined; }
     else if (scene.outfitLocked === true && !asked) outfit = undefined;
     // Casual stages move one step at a time (casual → loose → off), only in a flirty moment or when he asks.
+    // Pajama shirt opens only from pajamas, in a flirty moment or when he asks.
+    else if (outfit === "pajamasopen") {
+      const mood = (ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => DIRTY.test(m) || /flirt|teas|cute|sexy|hot|kiss|seduc/i.test(m));
+      if (!asked && (current !== "pajamas" || !mood)) outfit = undefined;
+    }
     else if (outfit === "casualloose" || outfit === "casualoff") {
       const step = outfit === "casualloose" ? current === "casual" || current === "casualoff" : current === "casualloose" || (asked && current === "casual");
       const mood = (ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => DIRTY.test(m) || /flirt|teas|cute|sexy|hot|kiss|seduc/i.test(m));

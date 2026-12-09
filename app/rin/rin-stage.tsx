@@ -25,6 +25,7 @@ const AVAILABLE_FACES: Record<OutfitArt, FaceArt[]> = {
   shirt: ["neutral", "happy", "thinking", "angry", "depressed", "frustrated", "sad", "sleepy", "teasing", "teasing-2", "teasing-3", "tired", "flustered-teasing", "unintended-teasing"],
   afterdark: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   afterdarkoff: ["neutral", "teasing-1", "embarrassed", "flustered-teasing"],
+  pajamasopen: ["neutral", "teasing-1", "embarrassed", "flustered-teasing"],
   pajamas: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
 };
 
@@ -37,12 +38,14 @@ const AVAILABLE_POSES: Record<OutfitArt, PoseId[]> = {
   shirt: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   afterdark: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   afterdarkoff: ["seduce-1"],
-  pajamas: ["wave", "seduce-1", "seduce-2", "seduce-3"],
+  pajamas: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
+  pajamasopen: ["seduce-1"],
 };
 
 /** Changing clothes: frames played when she takes this outfit off, and when she puts it on. */
 const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>> = {
   casual: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
+  pajamas: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
   afterdark: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
 };
 const CHANGE_FRAME_MS = 750;
@@ -65,6 +68,7 @@ export const SUPPORTED_OUTFITS = [
   { id: "afterdark", label: "After Dark" },
   { id: "afterdarkoff", label: "After Dark · shrug off" },
   { id: "pajamas", label: "Pajamas" },
+  { id: "pajamasopen", label: "Pajamas · unbuttoned" },
 ] as const;
 
 /** Expressions that have artwork (casual outfit). */
@@ -146,7 +150,7 @@ export function spriteFor(outfit: string, expression: string, pose?: PoseId | nu
   }
   const feeling = pose ? POSE_FEELING[pose] : expression;
   const wanted = expressionArt(feeling);
-  const outfitFallbacks: Partial<Record<FaceArt, FaceArt>> = o === "casualloose" || o === "casualoff" || o === "afterdarkoff"
+  const outfitFallbacks: Partial<Record<FaceArt, FaceArt>> = o === "casualloose" || o === "casualoff" || o === "afterdarkoff" || o === "pajamasopen"
     ? { "teasing-2": "teasing-1", "teasing-3": "teasing-1", teasing: "teasing-1", "unintended-teasing": "flustered-teasing", happy: "teasing-1", "happy-2": "teasing-1" }
     : o === "shirt"
       ? { "teasing-1": "teasing", worried: "sad", embarrassed: "flustered-teasing" }
@@ -248,7 +252,7 @@ export default function RinStage({
   useEffect(() => {
     const from = shownOutfitRef.current, to = outfitArt(outfit);
     shownOutfitRef.current = to;
-    if (from === to || reducedMotion || from === "casualloose" || to === "casualloose") return;
+    if (from === to || reducedMotion || from === "casualloose" || to === "casualloose" || from === "pajamasopen" || to === "pajamasopen") return;
     const frames = [
       ...(CHANGE_FRAMES[from]?.off ?? []).map((f) => `${from}-pose-${f}`),
       ...(CHANGE_FRAMES[to]?.on ?? []).map((f) => `${to}-pose-${f}`),
