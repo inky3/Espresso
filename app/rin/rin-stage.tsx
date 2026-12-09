@@ -26,6 +26,7 @@ const AVAILABLE_FACES: Record<OutfitArt, FaceArt[]> = {
   afterdark: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   afterdarkoff: ["neutral", "teasing-1", "embarrassed", "flustered-teasing"],
   pajamasopen: ["neutral", "teasing-1", "embarrassed", "flustered-teasing"],
+  towel: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   pajamas: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
 };
 
@@ -40,11 +41,13 @@ const AVAILABLE_POSES: Record<OutfitArt, PoseId[]> = {
   afterdarkoff: ["seduce-1"],
   pajamas: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   pajamasopen: ["seduce-1"],
+  towel: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
 };
 
 /** Changing clothes: frames played when she takes this outfit off, and when she puts it on. */
 const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>> = {
   casual: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
+  towel: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
   pajamas: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
   afterdark: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
 };
@@ -63,8 +66,7 @@ export const SUPPORTED_OUTFITS = [
   { id: "casual", label: "Casual" },
   { id: "casualloose", label: "Casual · sweater loose" },
   { id: "casualoff", label: "Casual · camisole" },
-  { id: "relaxed", label: "Hoodie" },
-  { id: "homewear", label: "Oversized shirt" },
+  { id: "towel", label: "Towel" },
   { id: "afterdark", label: "After Dark" },
   { id: "afterdarkoff", label: "After Dark · shrug off" },
   { id: "pajamas", label: "Pajamas" },
