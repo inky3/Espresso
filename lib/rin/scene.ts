@@ -23,7 +23,7 @@ export function outfitArt(outfit: string): OutfitArt {
 }
 
 const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
-  casual: "a cream oversized cable-knit sweater and a dark brown pleated skirt",
+  casual: "a cream oversized cable-knit sweater, a dark brown pleated mini skirt, black knee-high socks and brown loafers",
   casualloose: "your cream cable-knit sweater pulled loose and slipping off one shoulder, a camisole strap showing, with the dark brown pleated skirt",
   casualoff: "a fitted white camisole and the dark brown pleated skirt, your cream sweater off",
   hoodie: "an oversized charcoal-gray hoodie with the hood down and black lounge shorts",
