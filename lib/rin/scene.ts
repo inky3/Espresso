@@ -4,7 +4,7 @@
  * replies match what the user actually sees.
  */
 
-export type OutfitArt = "casual" | "hoodie" | "shirt" | "afterdark" | "pajamas";
+export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "pajamas";
 export const ROOMS = [
   { id: "kitchen", label: "Kitchen" },
   { id: "bedroom", label: "Bedroom" },
@@ -18,11 +18,14 @@ export function outfitArt(outfit: string): OutfitArt {
   if (outfit === "homewear") return "shirt";
   if (outfit === "pajamas" || outfit === "sleepwear") return "pajamas";
   if (outfit === "afterdark") return "afterdark";
+  if (outfit === "casualloose" || outfit === "casualoff") return outfit;
   return "casual";
 }
 
 const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
   casual: "a cream oversized cable-knit sweater and a dark brown pleated skirt",
+  casualloose: "your cream cable-knit sweater pulled loose and slipping off one shoulder, a camisole strap showing, with the dark brown pleated skirt",
+  casualoff: "a fitted white camisole and the dark brown pleated skirt, your cream sweater off",
   hoodie: "an oversized charcoal-gray hoodie with the hood down and black lounge shorts",
   shirt: "an oversized white button-up shirt slipping off one shoulder, with short gray lounge shorts underneath",
   afterdark: "a cropped black hoodie left unzipped over a black bra and matching lingerie, with thigh garter straps",
@@ -40,7 +43,7 @@ export function isNightAt(date = new Date()) {
 }
 
 /** Outfits Rin can choose for herself (catalogue IDs that have artwork). */
-export const WARDROBE = ["casual", "relaxed", "homewear", "afterdark", "pajamas"] as const;
+export const WARDROBE = ["casual", "casualloose", "casualoff", "relaxed", "homewear", "afterdark", "pajamas"] as const;
 export type WardrobeId = (typeof WARDROBE)[number];
 
 /** Faces Rin can ask for. The stage maps them to the closest existing art. */
@@ -66,6 +69,8 @@ const POSE_NOTES: Record<PoseId, string> = {
 
 const WARDROBE_NOTES: Record<WardrobeId, string> = {
   casual: `${OUTFIT_DESCRIPTIONS.casual} (everyday, daytime)`,
+  casualloose: `${OUTFIT_DESCRIPTIONS.casualloose} (first step out of your casual outfit, only in a flirty moment)`,
+  casualoff: `${OUTFIT_DESCRIPTIONS.casualoff} (second step, only after the sweater is already loose, in a flirty moment)`,
   relaxed: `${OUTFIT_DESCRIPTIONS.hoodie} (cozy, relaxing, chilly evenings)`,
   homewear: `${OUTFIT_DESCRIPTIONS.shirt} (sleepwear: only at bedtime, late at night or when you or he are heading to bed)`,
   afterdark: `${OUTFIT_DESCRIPTIONS.afterdark} (only when things get dirty between you, whether he starts it or you do; ask him first)`,
@@ -137,7 +142,14 @@ export function gateChoices(
     // In roleplay the scene decides what she wears; only his manual lock still wins.
     else if (ctx.roleplay) { if (scene.outfitLocked === true && !asked) outfit = undefined; }
     else if (scene.outfitLocked === true && !asked) outfit = undefined;
-    // Everyday outfits only change when he asks; she shouldn't drift back to casual on her own.
+    // Casual stages move one step at a time (casual → loose → off), only in a flirty moment or when he asks.
+    else if (outfit === "casualloose" || outfit === "casualoff") {
+      const step = outfit === "casualloose" ? current === "casual" || current === "casualoff" : current === "casualloose" || (asked && current === "casual");
+      const mood = (ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => DIRTY.test(m) || /flirt|teas|cute|sexy|hot|kiss|seduc/i.test(m));
+      if (!step || (!asked && !mood)) outfit = undefined;
+    }
+    // Putting the sweater back on is always fine; otherwise everyday outfits only change when he asks.
+    else if (!asked && outfit === "casual" && (current === "casualloose" || current === "casualoff")) { /* keep */ }
     else if (!asked && (outfit === "casual" || outfit === "relaxed")) outfit = undefined;
     else if (outfit === "pajamas" || outfit === "homewear") {
       // Bedtime only: late local time (21:00–05:59) or bed/sleep talk, unless he asked.
