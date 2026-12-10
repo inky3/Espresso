@@ -144,7 +144,7 @@ export const DIRTY = /\b(horny|turned on|turn me on|aroused|naked|nude|undress|s
  */
 export function gateChoices(
   choice: { outfit?: WardrobeId; room?: RoomId },
-  ctx: { greeting: boolean; roleplay?: boolean; userMessages: string[]; scene: unknown; localTime?: string | null; recent?: string[]; described?: boolean },
+  ctx: { greeting: boolean; roleplay?: boolean; userMessages: string[]; scene: unknown; localTime?: string | null; recent?: string[]; described?: boolean; showered?: boolean },
 ): { outfit?: WardrobeId; room?: RoomId } {
   const scene = (ctx.scene && typeof ctx.scene === "object" ? ctx.scene : {}) as Record<string, unknown>;
   const last = ctx.userMessages.at(-1) ?? "";
@@ -158,7 +158,7 @@ export function gateChoices(
     else if (ctx.roleplay) { if (scene.outfitLocked === true && !asked) outfit = undefined; }
     else if (scene.outfitLocked === true && !asked) outfit = undefined;
     // She already said she changed into it, so the picture follows her words.
-    else if (ctx.described) { /* keep */ }
+    else if (ctx.described && !(outfit === "towel" && ctx.showered)) { /* keep */ }
     // Casual stages move one step at a time (casual → loose → off), only in a flirty moment or when he asks.
     // Pajama shirt opens only from pajamas, in a flirty moment or when he asks.
     else if (outfit === "pajamasopen") {
@@ -187,7 +187,8 @@ export function gateChoices(
     }
     else if (outfit === "towel") {
       // Only around a shower or bath, unless he asked.
-      if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /shower|bath|wash|อาบน้ำ/i.test(m))) outfit = undefined;
+      // Not again if she already had this part of the day's shower.
+      if (!asked && (ctx.showered || !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /shower|bath|wash|อาบน้ำ/i.test(m)))) outfit = undefined;
     }
     else if (outfit === "pajamas") {
       // Bedtime only: late local time (21:00–05:59) or bed/sleep talk, unless he asked.

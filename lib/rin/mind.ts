@@ -158,10 +158,10 @@ export function parseReflection(raw: string): { story?: string; mood?: Partial<M
 }
 
 /** Prompt section: what Rin knows and feels, with rules that keep memories from taking over. */
-export function mindSection(input: { story: string; facts: Fact[]; mood: Mood; needs?: Needs; hour?: number | null; ratings?: Rating[] }) {
+export function mindSection(input: { story: string; facts: Fact[]; mood: Mood; needs?: Needs; hour?: number | null; date?: string | null; ratings?: Rating[] }) {
   const facts = input.facts.map((f) => `- ${f.text}`).join("\n");
   return `HOW YOU FEEL RIGHT NOW: ${describeMood(input.mood)} Let it colour your tone. It changes gradually; do not announce it or swing to the opposite without a reason.
-${input.needs ? `YOUR BODY RIGHT NOW: ${describeNeeds(input.needs, input.hour ?? null)}. You have a real body with real needs: let them show now and then, naturally (a yawn, saying you are starving, wanting a shower, being clingy after missing him, getting bolder when you want him), and you may decide to eat, shower or nap and say so. Never list these or talk in numbers.
+${input.needs ? `YOUR BODY RIGHT NOW: ${describeNeeds(input.needs, input.hour ?? null, input.date ?? null)}. You have a real body with real needs: let them show now and then, naturally (a yawn, saying you are starving, wanting a shower, being clingy after missing him, getting bolder when you want him), and you may decide to eat, shower or nap and say so. Never list these or talk in numbers.
 ` : ""}${input.ratings?.length ? ratingsSection(input.ratings) + "\n" : ""}${facts ? `WHAT YOU KNOW ABOUT HIM (from earlier conversations):
 ${facts}
 Use a memory only when it genuinely fits what you are talking about now; most replies use none. Never list what you know or bring up old things out of nowhere. If he corrects something, believe the correction.` : "You do not know much about him yet; learn naturally, do not interrogate."}
@@ -170,8 +170,23 @@ ${input.story}` : ""}`.trim();
 }
 
 /** Rin's body: 0..100 each. energy/fresh high = good; hunger/missing/desire/tipsy high = strong. */
-export type Needs = { energy: number; hunger: number; fresh: number; missing: number; desire: number; tipsy: number; at: number };
+export type Showers = { date: string; morning: boolean; night: boolean };
+export type Needs = { energy: number; hunger: number; fresh: number; missing: number; desire: number; tipsy: number; at: number; shower?: Showers };
 export const START_NEEDS: Needs = { energy: 80, hunger: 30, fresh: 80, missing: 0, desire: 20, tipsy: 0, at: 0 };
+
+/** Morning and night showers, per his local day; both go back to not-yet at midnight. Before 15:00 counts as morning. */
+export function showersOn(n: Needs, date: string | null): Showers {
+  return n.shower && n.shower.date === date ? n.shower : { date: date ?? "", morning: false, night: false };
+}
+export function markShower(n: Needs, date: string | null, hour: number | null): Needs {
+  const s = showersOn(n, date);
+  return { ...n, fresh: 100, shower: (hour ?? 12) < 15 ? { ...s, morning: true } : { ...s, night: true } };
+}
+/** True when she already had the shower that belongs to this part of the day. */
+export function showeredNow(n: Needs, date: string | null, hour: number | null): boolean {
+  const s = showersOn(n, date);
+  return (hour ?? 12) < 15 ? s.morning : s.night;
+}
 const clamp = (n: number) => Math.round(Math.min(100, Math.max(0, n)));
 
 /** Real time moves her body on, even while he is away. A long gap counts as having slept. */
@@ -212,8 +227,11 @@ export function applyBodyEvents(n: Needs, events: unknown): Needs {
 }
 
 /** Plain words for the prompt; only what is noticeable. */
-export function describeNeeds(n: Needs, hour: number | null): string {
+export function describeNeeds(n: Needs, hour: number | null, date: string | null = null): string {
   const parts: string[] = [];
+  const s = showersOn(n, date);
+  if (hour !== null && hour < 15) parts.push(s.morning ? "you already showered this morning (do not shower or suggest one again unless he asks)" : "you have not showered yet this morning");
+  else if (hour !== null) parts.push(s.night ? "you already had your evening shower (do not shower or suggest one again unless he asks)" : hour >= 19 ? "you have not had your evening shower yet" : "");
   const sleepy = sleepiness(n, hour);
   if (n.energy < 30) parts.push("drained, low on energy"); else if (n.energy < 55) parts.push("a bit tired");
   if (sleepy >= 70) parts.push("very sleepy"); else if (sleepy >= 45) parts.push("getting sleepy");
@@ -222,7 +240,8 @@ export function describeNeeds(n: Needs, hour: number | null): string {
   if (n.missing >= 70) parts.push("you missed him a lot"); else if (n.missing >= 40) parts.push("you missed him");
   if (n.desire >= 70) parts.push("you want him badly"); else if (n.desire >= 45) parts.push("you're in a flirty, wanting mood");
   if (n.tipsy >= 50) parts.push("tipsy"); else if (n.tipsy >= 20) parts.push("a little buzzed");
-  return parts.length ? parts.join(", ") : "fine: rested, fed and fresh";
+  const said = parts.filter(Boolean);
+  return said.length ? said.join(", ") : "fine: rested, fed and fresh";
 }
 
 export type Rating = { stars: number; text: string; at: number };

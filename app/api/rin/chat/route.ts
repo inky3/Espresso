@@ -1,7 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { describeScene, DIRTY, gateChoices, inferOutfit, limitActions, parseDirectives } from "@/lib/rin/scene";
 import { deriveRinState } from "@/lib/rin/character-state";
-import { applyBodyEvents, applyFactOps, CALM, decayMood, driftNeeds, mindSection, moodFace, parseReflection, reflectionPrompt, RIN_PERSONA, START_NEEDS, stepMood, type Fact, type Mood, type Needs, type Rating } from "@/lib/rin/mind";
+import { applyBodyEvents, applyFactOps, CALM, decayMood, driftNeeds, markShower, showeredNow, mindSection, moodFace, parseReflection, reflectionPrompt, RIN_PERSONA, START_NEEDS, stepMood, type Fact, type Mood, type Needs, type Rating } from "@/lib/rin/mind";
 import { FIREBASE_PROJECT_ID } from "@/lib/firebase-config";
 import { requireFirebaseUser, RIN_PRIVATE_MESSAGE } from "@/lib/server/auth";
 import { verifyRinSession } from "@/lib/server/rin-session";
@@ -190,18 +190,21 @@ export async function POST(req: Request) {
     }
     const localTime = typeof body?.localTime === "string" && /^\d{2}:\d{2}$/.test(body.localTime) ? body.localTime : null;
     const weekday = WEEKDAYS.includes(body?.weekday) ? body.weekday : null;
+    const localDate = typeof body?.localDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.localDate) ? body.localDate : null;
+    const hour = localTime ? Number(localTime.slice(0, 2)) : null;
+    // She gets up early: if he opens the space after 7 in the morning, she has already showered.
+    const earlyShower = greeting && !roleplay && hour !== null && hour >= 7 && hour < 12 && Date.now() - memory.lastActiveAt > 5 * 3_600_000 && !showeredNow(memory.needs, localDate, hour);
     const greetingNote = roleplay
       ? "He has just set up the roleplay scene described below. You speak first: open the scene in character with a short *action* that sets the moment and your first line. Two to four sentences. Do not mention this note."
       : memory.history.length
-      ? `The user has just come back to your private space after ${awayText(memory.lastActiveAt)} away${localTime ? `; it is ${localTime}${weekday ? ` on ${weekday}` : ""} for them` : ""}. You speak first: write a short, natural message welcoming them back that fits the time of day (for example good morning, or a late-night hello). One to three sentences. You may lightly pick up something from your last conversation if it fits. Ask at most one question. Do not mention timestamps or this note.`
+      ? `The user has just come back to your private space after ${awayText(memory.lastActiveAt)} away${localTime ? `; it is ${localTime}${weekday ? ` on ${weekday}` : ""} for them` : ""}. ${earlyShower ? "You woke up before him and already showered this morning. " : ""}You speak first: write a short, natural message welcoming them back that fits the time of day (for example good morning, or a late-night hello). One to three sentences. You may lightly pick up something from your last conversation if it fits. Ask at most one question. Do not mention timestamps or this note.`
       : `This is the very first time the user opens your private space${localTime ? `; it is ${localTime} for them` : ""}. You speak first: introduce yourself warmly as Rin in one to three sentences, fitting the time of day, and invite them to talk. Do not mention this note.`;
     const conversation = greeting
       ? [...memory.history.slice(-20).map(({ role, content }) => ({ role, content })), { role: "system" as const, content: greetingNote }]
       : (messages as Msg[]).slice(-20).map(({ role, content }) => ({ role, content }));
     const mood = decayMood(memory.mood);
-    const hour = localTime ? Number(localTime.slice(0, 2)) : null;
     // Time moves her body on; talking to him eases how much she missed him.
-    const drifted = driftNeeds(memory.needs);
+    const drifted = earlyShower ? markShower(driftNeeds(memory.needs), localDate, hour) : driftNeeds(memory.needs);
     const needs = greeting ? drifted : { ...drifted, missing: Math.max(0, drifted.missing - 30) };
     const system = `${RIN_PERSONA}
 
@@ -210,7 +213,7 @@ You are also genuinely capable: help with thinking, planning, creative work, tec
 Use the language he is currently using. Keep replies conversational and concise unless he asks for detail.
 Never claim to remember something that is not below or in this conversation.
 
-${mindSection({ story: memory.story, facts: memory.facts, mood, needs: roleplay ? undefined : needs, hour, ratings: memory.ratings })}${memory.summary ? `
+${mindSection({ story: memory.story, facts: memory.facts, mood, needs: roleplay ? undefined : needs, hour, date: localDate, ratings: memory.ratings })}${memory.summary ? `
 OLDER NOTES: ${memory.summary}` : ""}${!memory.story && memory.trace ? `
 EARLIER CONVERSATION NOTES:
 ${memory.trace.slice(-3000)}` : ""}${roleplay ? `
@@ -261,7 +264,7 @@ Mention it naturally only when it is relevant, for example if the user asks what
     // She sometimes describes changing clothes but forgets the tag; her words (or his, describing her) still count.
     const described = !parsed.outfit && !greeting ? inferOutfit(reply, lastUser) : undefined;
     if (described) parsed.outfit = described;
-    const { outfit, room } = gateChoices(parsed, { greeting, roleplay: Boolean(roleplay), userMessages, scene: body?.scene, localTime, described: Boolean(described), recent: greeting ? [] : [...(messages as { content: string }[]).slice(-3).map((m) => m.content), reply] });
+    const { outfit, room } = gateChoices(parsed, { greeting, roleplay: Boolean(roleplay), userMessages, scene: body?.scene, localTime, described: Boolean(described), showered: showeredNow(needs, localDate, hour), recent: greeting ? [] : [...(messages as { content: string }[]).slice(-3).map((m) => m.content), reply] });
     // One state per reply: Rin's own face/pose first, else a reaction to what the user said.
     const reaction = greeting ? null : deriveRinState(lastUser, reply);
     // Face priority: Rin's own choice > a clear reaction to his message > her current mood (never a blank reset).
@@ -280,7 +283,9 @@ Mention it naturally only when it is relevant, for example if the user asks what
       const reflected = greeting ? undefined : await reflect({ story: memory.story, facts: memory.facts, mood, recent: history.slice(-6) });
       // In roleplay only the story moves on; nothing imaginary becomes a fact about him or changes her real mood.
       const mind = reflected && roleplay ? { ...reflected, facts: memory.facts, mood } : reflected;
-      const nextNeeds = roleplay ? needs : applyBodyEvents(needs, [...(Array.isArray(reflected?.body) ? reflected.body : []), ...(outfit === "towel" ? ["showered"] : [])]);
+      const events = Array.isArray(reflected?.body) ? reflected.body : [];
+      const bathed = applyBodyEvents(needs, events);
+      const nextNeeds = roleplay ? needs : outfit === "towel" || events.includes("showered") ? markShower(bathed, localDate, hour) : bathed;
       await persistMemory(verified.user.uid, token, memory.summary, trace, history, mind, { needs: nextNeeds });
     });
 
