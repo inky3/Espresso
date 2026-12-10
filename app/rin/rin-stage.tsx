@@ -204,6 +204,7 @@ export default function RinStage({
   timeMode,
   speaking = false,
   listening = false,
+  compact = false,
 }: {
   room?: RoomId;
   outfit: string;
@@ -213,6 +214,8 @@ export default function RinStage({
   /** Increment `id` to make Rin hop; `strength` 0–1 scales the jump. */
   hopSignal: { id: number; strength: number };
   timeMode: TimeMode;
+  /** Phone with the chat sheet open: fit her above the sheet instead of behind it. */
+  compact?: boolean;
   /** True while Rin is delivering a text reply; only the character layer moves. */
   speaking?: boolean;
   /** True while the user is typing: a slight, attentive head tilt. */
@@ -317,7 +320,7 @@ export default function RinStage({
       )}
 
       {/* Rin */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-[-5%] top-[4%] flex justify-center">
+      <div className={`pointer-events-none absolute inset-x-0 top-[4%] flex justify-center transition-[bottom] duration-300 ${compact ? "bottom-[57dvh] lg:bottom-[-5%]" : "bottom-[-5%]"}`}>
         <div ref={hopRef} className="relative h-full origin-bottom" style={{ aspectRatio: "633 / 1024" }}>
           <div className="absolute inset-0 origin-bottom transition-transform duration-500 ease-out" style={{ transform: lightTransform }}>
             <div className={`absolute inset-0 origin-bottom ${speaking ? "rin-speaking" : ""}`}>

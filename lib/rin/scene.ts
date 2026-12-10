@@ -226,6 +226,8 @@ const OUTFIT_WORDS: [WardrobeId, RegExp][] = [
   ["pajamas", /\b(change\w*|slip\w*|put\w*|pull\w*|get\w*)\b[^.!?\n]{0,25}\b(pajamas?|pyjamas?|pjs)\b/i],
   ["apron", /\b(put\w*|ti(e|es|ed|ing)|slip\w*)\b[^.!?\n]{0,20}\bapron\b/i],
   ["maid", /\b(put\w*|change\w*|slip\w*)\b[^.!?\n]{0,25}\bmaid (outfit|uniform|dress|costume)\b/i],
+  // Back into everyday clothes; "pull the sweater off" must not count.
+  ["casual", /\b(put\w*|pull\w*|slip\w*|get\w*|tug\w*)\b(?:(?!\boff\b)[^.!?\n]){0,30}\b(sweater|clothes back on|dressed again|skirt back on)\b(?![^.!?\n]{0,10}\boff\b)/i],
 ];
 export function inferOutfit(...texts: string[]): WardrobeId | undefined {
   for (const text of texts) for (const [id, re] of OUTFIT_WORDS) if (re.test(text)) return id;
@@ -242,6 +244,8 @@ export function parseDirectives(reply: string): { text: string; outfit?: Wardrob
   let room: RoomId | undefined;
   let outfit: WardrobeId | undefined;
   const beats: Beat[] = [{ text: "" }];
+  // Single-bracket tags ([expression:happy]) count too; she sometimes drops one bracket.
+  reply = reply.replace(/(?<!\[)\[\s*(outfit|expression|pose|room)\s*:\s*([a-z0-9_-]+)\s*\](?!\])/gi, "[[$1:$2]]");
   for (const part of reply.split(/(\[\[[^\]\n]{0,40}\]\])/)) {
     const tag = part.match(/^\[\[\s*(?:(outfit|expression|pose|room)\s*:\s*)?([a-z0-9_-]+)\s*\]\]$/i);
     if (!tag) {
