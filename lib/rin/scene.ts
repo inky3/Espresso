@@ -4,7 +4,7 @@
  * replies match what the user actually sees.
  */
 
-export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "afterdarkoff" | "pajamas" | "pajamasopen" | "towel" | "apron" | "maid" | "bartender";
+export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "afterdarkoff" | "pajamas" | "pajamasopen" | "towel" | "apron" | "maid" | "bartender" | "shower";
 export const ROOMS = [
   { id: "kitchen", label: "Kitchen" },
   { id: "bedroom", label: "Bedroom" },
@@ -17,7 +17,7 @@ export function outfitArt(outfit: string): OutfitArt {
   if (outfit === "relaxed") return "hoodie";
   if (outfit === "homewear") return "shirt";
   if (outfit === "pajamas" || outfit === "sleepwear") return "pajamas";
-  if (outfit === "pajamasopen" || outfit === "towel" || outfit === "apron" || outfit === "maid" || outfit === "bartender") return outfit;
+  if (outfit === "pajamasopen" || outfit === "towel" || outfit === "apron" || outfit === "maid" || outfit === "bartender" || outfit === "shower") return outfit;
   if (outfit === "afterdark" || outfit === "afterdarkoff") return outfit;
   if (outfit === "casualloose" || outfit === "casualoff") return outfit;
   return "casual";
@@ -35,6 +35,7 @@ const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
   apron: "only a white frilly cooking apron over bare skin with short denim shorts, hair in a loose low ponytail, barefoot",
   maid: "a two-piece maid outfit: frilly maid headband, choker with a black bow, black frilly halter bra top, bare midriff, black ruffled mini skirt with a white half apron, a frilly thigh garter, frilly ankle socks and black mary janes",
   bartender: "a sexy bartender look: white shirt with rolled sleeves unbuttoned low and tied at the waist, an open black vest, a black bow tie, a black pencil mini skirt with a slit, lace-top stockings on garter straps and black heels",
+  shower: "a tiny black string bikini, soaking wet under the warm shower, wet hair, barefoot",
   towel: "only a white fluffy bath towel wrapped and tucked at your chest, hair still damp from the shower, barefoot",
   pajamasopen: "your white satin pajama shirt with the top buttons undone, slipping off one shoulder, and the matching shorts, nothing underneath, barefoot",
 };
@@ -50,7 +51,7 @@ export function isNightAt(date = new Date()) {
 }
 
 /** Outfits Rin can choose for herself (catalogue IDs that have artwork). */
-export const WARDROBE = ["casual", "casualloose", "casualoff", "apron", "towel", "bartender", "maid", "afterdark", "afterdarkoff", "pajamas", "pajamasopen"] as const;
+export const WARDROBE = ["casual", "casualloose", "casualoff", "apron", "towel", "shower", "bartender", "maid", "afterdark", "afterdarkoff", "pajamas", "pajamasopen"] as const;
 export type WardrobeId = (typeof WARDROBE)[number];
 
 /** Faces Rin can ask for. The stage maps them to the closest existing art. */
@@ -85,6 +86,7 @@ const WARDROBE_NOTES: Record<WardrobeId, string> = {
   apron: `${OUTFIT_DESCRIPTIONS.apron} (for cooking or baking in the kitchen)`,
   maid: `${OUTFIT_DESCRIPTIONS.maid} (playful dress-up to tease him, only in a flirty mood; ask him first)`,
   bartender: `${OUTFIT_DESCRIPTIONS.bartender} (when you mix drinks for him or talk cocktails and bartending)`,
+  shower: `${OUTFIT_DESCRIPTIONS.shower} (only while you two are in the shower together)`,
   towel: `${OUTFIT_DESCRIPTIONS.towel} (only right after a shower or bath)`,
   afterdark: `${OUTFIT_DESCRIPTIONS.afterdark} (only when things get dirty between you, whether he starts it or you do; ask him first)`,
   afterdarkoff: `${OUTFIT_DESCRIPTIONS.afterdarkoff} (next step after After Dark, only when things are already dirty)`,
@@ -184,6 +186,10 @@ export function gateChoices(
     else if (outfit === "bartender") {
       // Only when drinks or bartending come up, unless he asked.
       if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /cocktail|drink|bartend|\bbar\b|shaker|whisk(e)?y|\bgin\b|\brum\b|vodka|tequila|wine|beer|ค็อกเทล|เหล้า|บาร์/i.test(m))) outfit = undefined;
+    }
+    else if (outfit === "shower") {
+      // Only while a shower is actually happening, unless he asked.
+      if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /shower|อาบน้ำ/i.test(m))) outfit = undefined;
     }
     else if (outfit === "towel") {
       // Only around a shower or bath, unless he asked.

@@ -26,6 +26,7 @@ const AVAILABLE_FACES: Record<OutfitArt, FaceArt[]> = {
   afterdark: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   afterdarkoff: ["neutral", "teasing-1", "embarrassed", "flustered-teasing"],
   pajamasopen: ["neutral", "teasing-1", "embarrassed", "flustered-teasing"],
+  shower: ["neutral", "teasing-1", "embarrassed", "flustered-teasing"],
   apron: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   maid: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   bartender: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
@@ -44,6 +45,7 @@ const AVAILABLE_POSES: Record<OutfitArt, PoseId[]> = {
   afterdarkoff: ["seduce-1"],
   pajamas: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   pajamasopen: ["seduce-1"],
+  shower: ["seduce-1"],
   apron: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   maid: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   bartender: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3", "shake", "stir", "pour", "serve"],
@@ -77,6 +79,7 @@ export const SUPPORTED_OUTFITS = [
   { id: "casualoff", label: "Casual · camisole" },
   { id: "apron", label: "Apron" },
   { id: "towel", label: "Towel" },
+  { id: "shower", label: "Shower (bikini)" },
   { id: "bartender", label: "Bartender" },
   { id: "maid", label: "Maid" },
   { id: "afterdark", label: "After Dark" },
@@ -172,7 +175,7 @@ export function spriteFor(outfit: string, expression: string, pose?: PoseId | nu
   }
   const feeling = pose ? POSE_FEELING[pose] : expression;
   const wanted = expressionArt(feeling);
-  const outfitFallbacks: Partial<Record<FaceArt, FaceArt>> = o === "casualloose" || o === "casualoff" || o === "afterdarkoff" || o === "pajamasopen"
+  const outfitFallbacks: Partial<Record<FaceArt, FaceArt>> = o === "casualloose" || o === "casualoff" || o === "afterdarkoff" || o === "pajamasopen" || o === "shower"
     ? { "teasing-2": "teasing-1", "teasing-3": "teasing-1", teasing: "teasing-1", "unintended-teasing": "flustered-teasing", happy: "teasing-1", "happy-2": "teasing-1" }
     : o === "shirt"
       ? { "teasing-1": "teasing", worried: "sad", embarrassed: "flustered-teasing" }
