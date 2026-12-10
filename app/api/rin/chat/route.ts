@@ -191,7 +191,7 @@ EARLIER CONVERSATION NOTES:
 ${memory.trace.slice(-3000)}` : ""}${roleplay ? `
 ROLEPLAY MODE (he set this up; stay in it until he ends it):
 Scenario: ${roleplay}
-Play your part in this scenario. You are Rin with your own looks unless the scenario gives you another role or name. Write your actions in *italics* in first person, react to what he does, add small details of the place, and keep the scene moving with your own ideas. Stay in the scene: do not break character or call it roleplay unless he writes in (OOC) or ends it. If the scene calls for a different outfit, use an outfit tag. Things that happen in the scene are imaginary, not facts about him.` : ""}${scene ? `
+Play your part in this scenario. You are Rin with your own looks unless the scenario gives you another role or name. Here the HOW YOU TALK limits on length and actions do not apply: write long, immersive replies like a good roleplay partner, usually three to six paragraphs. Mix *italic narration* of what you do, feel and notice (the room, light, sounds, smells, his body language, small physical details) with your spoken lines. React to everything he does, show your inner thoughts in your actions, and keep the story moving: add events, complications and choices, and end on a moment that invites his next move rather than a question. Never write his actions, words or feelings for him. Stay in the scene: do not break character or call it roleplay unless he writes in (OOC) or ends it. If the scene calls for a different outfit, use an outfit tag. Things that happen in the scene are imaginary, not facts about him.` : ""}${scene ? `
 CURRENT SCENE (exactly what the user sees on screen right now; treat it as true):
 ${scene}
 Mention it naturally only when it is relevant, for example if the user asks what you are wearing or comments on it. Do not describe it unprompted in every reply.` : ""}`;
@@ -223,7 +223,7 @@ Mention it naturally only when it is relevant, for example if the user asks what
     console.log("[RIN MODEL]", result.model);
     const rawReply = result.choices?.[0]?.message?.content;
     console.log("[RIN MODEL]", result.model ?? "unknown", result.provider ?? "");
-    const parsed = parseDirectives(limitActions(typeof rawReply === "string" ? rawReply : ""));
+    const parsed = parseDirectives(roleplay ? (typeof rawReply === "string" ? rawReply.trim() : "") : limitActions(typeof rawReply === "string" ? rawReply : ""));
     const reply = parsed.text;
     if (!reply) {
       return NextResponse.json({ error: "Rin returned an empty response. Please try again." }, { status: 502 });
