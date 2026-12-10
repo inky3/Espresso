@@ -7,6 +7,7 @@ import { onAuthStateChanged, signInAnonymously, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import RinStage, { SUPPORTED_EXPRESSIONS, SUPPORTED_OUTFITS, SUPPORTED_POSES, type TimeMode } from "./rin-stage";
 import { isNightAt, POSE_IDS, ROOMS, type PoseId, type RoomId } from "@/lib/rin/scene";
+import { sleepiness, type Needs } from "@/lib/rin/mind";
 
 /** Roleplay styling: *narration* is shown dimmer and in italics; everything else is Rin speaking. */
 function renderMessage(content: string) {
@@ -42,7 +43,9 @@ function RinPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [locking, setLocking] = useState(false);
-  const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
+  const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string; rating?: number }[]>([]);
+  const [needs, setNeeds] = useState<Needs | null>(null);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -134,8 +137,9 @@ function RinPage() {
     revealingRef.current = null;
     if (pending) setMessages((current) => current.map((m, i) => (i === pending.index ? { ...m, content: pending.text } : m)));
   };
-  const deliver = (data: { text: string; outfit?: unknown; expression?: unknown; pose?: unknown; reactionPose?: unknown; room?: unknown; beats?: unknown }) => {
+  const deliver = (data: { text: string; outfit?: unknown; expression?: unknown; pose?: unknown; reactionPose?: unknown; room?: unknown; beats?: unknown; needs?: unknown }) => {
     finishReveal();
+    if (data.needs && typeof data.needs === "object") setNeeds(data.needs as Needs);
     applyRinChoices(data);
     speak(data.text);
     const beats = (Array.isArray(data.beats) && data.beats.length ? data.beats : [{ text: data.text }]) as { text: string; expression?: string; pose?: string }[];
@@ -214,6 +218,7 @@ function RinPage() {
     if (historyResponse.ok) {
       const historyData = await historyResponse.json();
       if (typeof historyData.idleExpression === "string" && !manualRef.current.expression) setCharacterExpression(historyData.idleExpression);
+      if (historyData.needs && typeof historyData.needs === "object") setNeeds(historyData.needs as Needs);
       if (Array.isArray(historyData.messages)) setMessages(historyData.messages.filter((item: { role?: unknown; content?: unknown } | null) => item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string"));
     }
     if (greetedRef.current) return;
@@ -255,6 +260,14 @@ function RinPage() {
     setSceneDraft(null);
     greetedRef.current = false;
     await openSpace(user);
+  };
+  // He rates one of her replies; she learns his taste from it.
+  const rate = async (index: number, stars: number) => {
+    const message = messages[index];
+    if (!user || !message || message.role !== "assistant") return;
+    setMessages((current) => current.map((m, i) => (i === index ? { ...m, rating: stars } : m)));
+    const token = await user.getIdToken();
+    await fetch("/api/rin/chat", { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ content: message.content, stars }) }).catch(() => null);
   };
   const startFresh = () => { if (window.confirm("Start a fresh conversation? Rin keeps what she knows about you.")) void resetConversation(roleplay); };
   // Starting or ending a scene clears the conversation, so the scene and real life don't mix.
@@ -507,9 +520,30 @@ function RinPage() {
                 ) : (
                   <button type="button" onClick={() => setSceneDraft((d) => (d === null ? "" : null))} disabled={sending} className="rounded-full border px-3 py-1.5 text-[10px] transition-colors disabled:opacity-50 border-white/10 text-zinc-400 hover:border-white/25 hover:text-white">Roleplay</button>
                 )}
+                <button type="button" onClick={() => setStatsOpen((open) => !open)} aria-expanded={statsOpen} className={`rounded-full border px-3 py-1.5 text-[10px] transition-colors ${statsOpen ? "border-[#c6a45b]/40 text-[#d5bd88]" : "border-white/10 text-zinc-400 hover:border-white/25 hover:text-white"}`}>Stats</button>
                 <button type="button" onClick={startFresh} disabled={sending} className="rounded-full border px-3 py-1.5 text-[10px] transition-colors disabled:opacity-50 border-white/10 text-zinc-400 hover:border-white/25 hover:text-white">Start fresh</button>
               </div>
               </div>
+              {statsOpen && needs && (
+                <div className={`${mobileChatOpen ? "grid" : "hidden"} mt-3 grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-white/[0.07] bg-black/20 p-3 lg:grid`}>
+                  {([
+                    ["Energy", needs.energy],
+                    ["Sleepy", sleepiness(needs, new Date().getHours())],
+                    ["Hunger", needs.hunger],
+                    ["Fresh", needs.fresh],
+                    ["Missing you", needs.missing],
+                    ["Desire", needs.desire],
+                    ["Tipsy", needs.tipsy],
+                  ] as const).map(([label, value]) => (
+                    <div key={label}>
+                      <div className="flex justify-between font-mono text-[9px] uppercase tracking-[0.15em] text-zinc-500"><span>{label}</span><span>{value}</span></div>
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.06]" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
+                        <div className="h-full rounded-full bg-[#c6a45b]/70 transition-[width] duration-700" style={{ width: `${value}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
               {sceneDraft !== null && (
                 <div className={`${mobileChatOpen ? "flex" : "hidden"} mt-3 flex-col gap-2 lg:flex`}>
                   <textarea value={sceneDraft} onChange={(e) => setSceneDraft(e.target.value)} rows={4} maxLength={1500} placeholder="Set the scene: where you are, who you both are, what's happening. e.g. We're on a beach holiday in Phuket at sunset, you're my girlfriend and we just checked into the hotel." className="w-full resize-none rounded-xl border border-white/10 bg-black/30 p-3 text-sm text-zinc-200 outline-none placeholder:text-zinc-600 focus:border-[#c6a45b]/40" />
@@ -530,6 +564,13 @@ function RinPage() {
                   <div key={index} className={message.role === "user" ? "flex justify-end" : "flex justify-start"}>
                     <div className={message.role === "user" ? "max-w-[88%] rounded-2xl rounded-br-md bg-[#c6a45b]/15 px-4 py-3 text-sm leading-6 text-zinc-100" : "max-w-[92%] rounded-2xl rounded-bl-md border border-white/[0.07] bg-white/[0.035] px-4 py-3 whitespace-pre-wrap text-sm leading-6 text-zinc-200"}>
                       {renderMessage(message.content)}
+                      {message.role === "assistant" && message.content && (
+                        <div className="mt-1.5 flex gap-0.5" aria-label="Rate this reply">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <button key={star} type="button" onClick={() => void rate(index, star)} aria-label={`${star} star${star > 1 ? "s" : ""}`} className={`text-xs leading-none transition-colors ${(message.rating ?? 0) >= star ? "text-[#c6a45b]" : "text-zinc-700 hover:text-zinc-400"}`}>★</button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
