@@ -60,7 +60,7 @@ export const EXPRESSION_IDS = [
 ] as const;
 
 /** Strong-moment poses Rin can strike briefly. */
-export const POSE_IDS = ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"] as const;
+export const POSE_IDS = ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3", "shake", "stir", "pour", "serve"] as const;
 export type PoseId = (typeof POSE_IDS)[number];
 
 const POSE_NOTES: Record<PoseId, string> = {
@@ -72,6 +72,10 @@ const POSE_NOTES: Record<PoseId, string> = {
   "seduce-1": "a flirty, confident pose — only when the user is flirting with you and you want to tease back",
   "seduce-2": "a playful seductive pose — only when things are getting spicy and you feel bold",
   "seduce-3": "your most daring pose — only when you really want to make an impression",
+  shake: "shaking a cocktail shaker — only in your bartender outfit, while you make him a shaken drink",
+  stir: "stirring a mixing glass — only in your bartender outfit, for a stirred drink",
+  pour: "straining a drink into the glass — only in your bartender outfit, when the drink is ready",
+  serve: "sliding the finished drink to him with a wink — only in your bartender outfit, when you hand it over",
 };
 
 const WARDROBE_NOTES: Record<WardrobeId, string> = {
@@ -123,7 +127,7 @@ When the user asks you to wear one of these outfits or to move to one of these r
 To change outfit, end your reply with [[outfit:ID]] on its own line, using an ID from the list. You may mention changing in your own words, but never mention or explain the tag.
 Put [[expression:ID]] right before the sentence it belongs to, so your face follows what you are saying; you may change it up to 3 times in one reply as your feelings shift. IDs: ${[...EXPRESSION_IDS.filter((id) => !/^teasing-\d$/.test(id)), "teasing"].join(", ")}.
 Notes: "teasing" is for playfully teasing the user. "flustered-teasing" is for when you are really trying to tease them to get their attention. "unintended-teasing" is for when you tease or say something suggestive without meaning to.
-For a strong moment, put [[pose:ID]] right before the sentence where you move; it shows for a few seconds, then you relax. Up to 2 poses in one reply when the moment calls for it; most replies need none. Seduce poses are only for when the user is flirting and you want to flirt back — she asks first. Poses:
+For a strong moment, put [[pose:ID]] right before the sentence where you move; it shows for a few seconds, then you relax. Up to 2 poses in one reply when the moment calls for it (up to 3 when you make him a drink in your bartender outfit: shake or stir, then pour, then serve); most replies need none. Seduce poses are only for when the user is flirting and you want to flirt back — she asks first. Poses:
 ${POSE_IDS.map((id) => `- ${id}: ${POSE_NOTES[id]}`).join("\n")}`;
 }
 

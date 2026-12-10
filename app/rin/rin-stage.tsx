@@ -46,7 +46,7 @@ const AVAILABLE_POSES: Record<OutfitArt, PoseId[]> = {
   pajamasopen: ["seduce-1"],
   apron: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   maid: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
-  bartender: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
+  bartender: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3", "shake", "stir", "pour", "serve"],
   towel: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
 };
 
@@ -115,6 +115,10 @@ export const SUPPORTED_POSES = [
   { id: "seduce-1", label: "Seduce 1" },
   { id: "seduce-2", label: "Seduce 2" },
   { id: "seduce-3", label: "Seduce 3" },
+  { id: "shake", label: "Shake (bartender)" },
+  { id: "stir", label: "Stir (bartender)" },
+  { id: "pour", label: "Pour (bartender)" },
+  { id: "serve", label: "Serve (bartender)" },
 ] as const;
 
 function expressionArt(expression: string): FaceArt {
@@ -140,6 +144,10 @@ const POSE_FEELING: Record<PoseId, string> = {
   "seduce-1": "flustered-teasing",
   "seduce-2": "flustered-teasing",
   "seduce-3": "flustered-teasing",
+  shake: "happy",
+  stir: "thinking",
+  pour: "thinking",
+  serve: "smile",
 };
 
 /** Light, code-only motion per feeling (works for every outfit, no extra art). */
