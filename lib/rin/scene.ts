@@ -133,7 +133,7 @@ For a strong moment, put [[pose:ID]] right before the sentence where you move; i
 ${POSE_IDS.map((id) => `- ${id}: ${POSE_NOTES[id]}`).join("\n")}`;
 }
 
-const ASKED_OUTFIT = /\b(wear|put on|change|switch|outfit|dress|clothes|get changed|try on)\b|ใส่|เปลี่ยนชุด|ชุด/i;
+const ASKED_OUTFIT = /\b(wear|put on|change|switch|outfit|dress|clothes|get changed|try on|shower|bath)\b|ใส่|เปลี่ยนชุด|ชุด|อาบน้ำ/i;
 const ASKED_ROOM = /\b(go|move|come|head|let'?s)\b[^.?!]*\b(kitchen|bedroom|room|bed)\b|ไปห้อง|ไปครัว/i;
 const ASKED_AFTERDARK = /after ?dark|lingerie|something (sexier|more revealing)/i;
 const BEDTIME = /\b(sleep|sleepy|bed|bedtime|good ?night|night night|tired|nap)\b|นอน|ง่วง|ฝันดี/i;
