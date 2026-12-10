@@ -124,7 +124,7 @@ ${roomLocked === true
 To move, end your reply with [[room:ID]] on its own line. You may mention it naturally ("come, let's sit in my room").
 
 When the user asks you to wear one of these outfits or to move to one of these rooms, do it in that same reply: you can tease them about it or react in character, but you go along with it and include the tag. Do not refuse, bargain, or put it off.
-To change outfit, end your reply with [[outfit:ID]] on its own line, using an ID from the list. You may mention changing in your own words, but never mention or explain the tag.
+To change outfit, end your reply with [[outfit:ID]] on its own line, using an ID from the list. You may mention changing in your own words, but never mention or explain the tag. Whenever your words or actions change what you wear (undressing, wrapping a towel around yourself, slipping into pajamas, putting on an apron), you must add the outfit tag in that same reply, because he sees your outfit on screen and it has to match what you say.
 Put [[expression:ID]] right before the sentence it belongs to, so your face follows what you are saying; you may change it up to 3 times in one reply as your feelings shift. IDs: ${[...EXPRESSION_IDS.filter((id) => !/^teasing-\d$/.test(id)), "teasing"].join(", ")}.
 Notes: "teasing" is for playfully teasing the user. "flustered-teasing" is for when you are really trying to tease them to get their attention. "unintended-teasing" is for when you tease or say something suggestive without meaning to.
 For a strong moment, put [[pose:ID]] right before the sentence where you move; it shows for a few seconds, then you relax. Up to 2 poses in one reply when the moment calls for it (up to 3 when you make him a drink in your bartender outfit: shake or stir, then pour, then serve); most replies need none. Seduce poses are only for when the user is flirting and you want to flirt back — she asks first. Poses:
@@ -144,7 +144,7 @@ export const DIRTY = /\b(horny|turned on|turn me on|aroused|naked|nude|undress|s
  */
 export function gateChoices(
   choice: { outfit?: WardrobeId; room?: RoomId },
-  ctx: { greeting: boolean; roleplay?: boolean; userMessages: string[]; scene: unknown; localTime?: string | null; recent?: string[] },
+  ctx: { greeting: boolean; roleplay?: boolean; userMessages: string[]; scene: unknown; localTime?: string | null; recent?: string[]; described?: boolean },
 ): { outfit?: WardrobeId; room?: RoomId } {
   const scene = (ctx.scene && typeof ctx.scene === "object" ? ctx.scene : {}) as Record<string, unknown>;
   const last = ctx.userMessages.at(-1) ?? "";
@@ -157,6 +157,8 @@ export function gateChoices(
     // In roleplay the scene decides what she wears; only his manual lock still wins.
     else if (ctx.roleplay) { if (scene.outfitLocked === true && !asked) outfit = undefined; }
     else if (scene.outfitLocked === true && !asked) outfit = undefined;
+    // She already said she changed into it, so the picture follows her words.
+    else if (ctx.described) { /* keep */ }
     // Casual stages move one step at a time (casual → loose → off), only in a flirty moment or when he asks.
     // Pajama shirt opens only from pajamas, in a flirty moment or when he asks.
     else if (outfit === "pajamasopen") {
@@ -208,12 +210,26 @@ export function gateChoices(
 export function limitActions(text: string): string {
   let seen = false;
   // An action is an *italic span* of 3+ words (shorter ones are just emphasis, like *really*).
-  return text.replace(/\*([^*\n]+)\*[ \t]*/g, (match, inner: string) => {
+  return text.replace(/\*([^*\n]+)\*[ \t]*/g, (match, inner: string, at: number, all: string) => {
     if (inner.trim().split(/\s+/).length < 3) return match;
+    // Italics in the middle of a sentence are emphasis ("grab *fresh lemons or limes*"), not an action.
+    if (at > 0 && !/(^|[.!?~…"”)]\s*|\n\s*)$/.test(all.slice(Math.max(0, at - 3), at))) return match;
     if (seen) return "";
     seen = true;
     return match;
   }).split("\n").map((line) => line.trimEnd()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** Outfit she (or he, describing her) clearly changed into in words, for when she forgets the tag. */
+const OUTFIT_WORDS: [WardrobeId, RegExp][] = [
+  ["towel", /\b(wrap\w*|in|draped?)\b[^.!?\n]{0,25}\btowel\b|\btowel\b[^.!?\n]{0,15}\b(around|wrapped)\b/i],
+  ["pajamas", /\b(change\w*|slip\w*|put\w*|pull\w*|get\w*)\b[^.!?\n]{0,25}\b(pajamas?|pyjamas?|pjs)\b/i],
+  ["apron", /\b(put\w*|ti(e|es|ed|ing)|slip\w*)\b[^.!?\n]{0,20}\bapron\b/i],
+  ["maid", /\b(put\w*|change\w*|slip\w*)\b[^.!?\n]{0,25}\bmaid (outfit|uniform|dress|costume)\b/i],
+];
+export function inferOutfit(...texts: string[]): WardrobeId | undefined {
+  for (const text of texts) for (const [id, re] of OUTFIT_WORDS) if (re.test(text)) return id;
+  return undefined;
 }
 
 export type Beat = { text: string; expression?: string; pose?: PoseId };

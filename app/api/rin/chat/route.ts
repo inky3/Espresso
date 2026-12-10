@@ -1,7 +1,7 @@
 import { NextResponse, after } from "next/server";
-import { describeScene, DIRTY, gateChoices, limitActions, parseDirectives } from "@/lib/rin/scene";
+import { describeScene, DIRTY, gateChoices, inferOutfit, limitActions, parseDirectives } from "@/lib/rin/scene";
 import { deriveRinState } from "@/lib/rin/character-state";
-import { applyFactOps, CALM, decayMood, mindSection, moodFace, parseReflection, reflectionPrompt, RIN_PERSONA, stepMood, type Fact, type Mood } from "@/lib/rin/mind";
+import { applyBodyEvents, applyFactOps, CALM, decayMood, driftNeeds, mindSection, moodFace, parseReflection, reflectionPrompt, RIN_PERSONA, START_NEEDS, stepMood, type Fact, type Mood, type Needs, type Rating } from "@/lib/rin/mind";
 import { FIREBASE_PROJECT_ID } from "@/lib/firebase-config";
 import { requireFirebaseUser, RIN_PRIVATE_MESSAGE } from "@/lib/server/auth";
 import { verifyRinSession } from "@/lib/server/rin-session";
@@ -24,8 +24,8 @@ function documentName(uid: string) {
   return `projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/users/${uid}/rin/memory`;
 }
 
-type Msg = { role: "user" | "assistant"; content: string };
-const EMPTY_MEMORY = () => ({ summary: "", trace: "", history: [] as Msg[], lastActiveAt: 0, facts: [] as Fact[], mood: CALM, story: "" });
+type Msg = { role: "user" | "assistant"; content: string; rating?: number };
+const EMPTY_MEMORY = () => ({ summary: "", trace: "", history: [] as Msg[], lastActiveAt: 0, facts: [] as Fact[], mood: CALM, story: "", needs: START_NEEDS, ratings: [] as Rating[] });
 function parseJson<T>(raw: unknown, fallback: T): T {
   try { return typeof raw === "string" && raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; }
 }
@@ -39,7 +39,7 @@ async function readMemory(uid: string, token: string) {
     });
     if (!response.ok) return EMPTY_MEMORY();
     const data = await response.json();
-    let history: { role: "user" | "assistant"; content: string }[] = [];
+    let history: Msg[] = [];
     try {
       const raw = data.fields?.history?.stringValue;
       const parsed = typeof raw === "string" ? JSON.parse(raw) : [];
@@ -53,15 +53,17 @@ async function readMemory(uid: string, token: string) {
       facts: parseJson<Fact[]>(data.fields?.facts?.stringValue, []).filter((f) => f && typeof f.id === "string" && typeof f.text === "string"),
       mood: { ...CALM, ...parseJson<Partial<Mood>>(data.fields?.mood?.stringValue, {}) } as Mood,
       story: typeof data.fields?.story?.stringValue === "string" ? data.fields.story.stringValue : "",
+      needs: { ...START_NEEDS, ...parseJson<Partial<Needs>>(data.fields?.needs?.stringValue, {}) } as Needs,
+      ratings: parseJson<Rating[]>(data.fields?.ratings?.stringValue, []).filter((r) => r && typeof r.text === "string" && Number.isInteger(r.stars)),
     };
   } catch {
     return EMPTY_MEMORY();
   }
 }
 
-async function persistMemory(uid: string, token: string, summary: string, trace: string, history: Msg[], mind?: { facts: Fact[]; mood: Mood; story: string }) {
+async function persistMemory(uid: string, token: string, summary: string, trace: string, history: Msg[], mind?: { facts: Fact[]; mood: Mood; story: string }, body?: { needs?: Needs; ratings?: Rating[] }) {
   try {
-    const fields = ["summary", "trace", "history", "lastActiveAt", ...(mind ? ["facts", "mood", "story"] : [])];
+    const fields = ["summary", "trace", "history", "lastActiveAt", ...(mind ? ["facts", "mood", "story"] : []), ...(body?.needs ? ["needs"] : []), ...(body?.ratings ? ["ratings"] : [])];
     const updateMask = fields.map((f) => `updateMask.fieldPaths=${f}`).join("&");
     const response = await fetch(`https://firestore.googleapis.com/v1/${documentName(uid)}?${updateMask}`, {
       method: "PATCH",
@@ -77,6 +79,8 @@ async function persistMemory(uid: string, token: string, summary: string, trace:
             mood: { stringValue: JSON.stringify(mind.mood) },
             story: { stringValue: mind.story.slice(0, 1500) },
           } : {}),
+          ...(body?.needs ? { needs: { stringValue: JSON.stringify(body.needs) } } : {}),
+          ...(body?.ratings ? { ratings: { stringValue: JSON.stringify(body.ratings.slice(-30)) } } : {}),
         },
       }),
       cache: "no-store",
@@ -110,6 +114,7 @@ async function reflect(input: { story: string; facts: Fact[]; mood: Mood; recent
       story: data.story ?? input.story,
       mood: stepMood(input.mood, data.mood ?? null),
       facts: applyFactOps(input.facts, data.memory),
+      body: data.body,
     };
   } catch (error) {
     console.error("[RIN REFLECT FAILED]", error);
@@ -123,7 +128,23 @@ export async function GET(req: Request) {
   if (!verifyRinSession(req, verified.user.uid)) return NextResponse.json({ error: "Your Rin session has expired. Unlock Rin again." }, { status: 401 });
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const memory = await readMemory(verified.user.uid, token);
-  return NextResponse.json({ messages: memory.history, lastActiveAt: memory.lastActiveAt, idleExpression: moodFace(decayMood(memory.mood)) });
+  return NextResponse.json({ messages: memory.history, lastActiveAt: memory.lastActiveAt, idleExpression: moodFace(decayMood(memory.mood)), needs: driftNeeds(memory.needs) });
+}
+
+/** He rates one of her replies (1-5 stars); she learns his taste from the ratings. */
+export async function PATCH(req: Request) {
+  const verified = await requireFirebaseUser(req, { deniedMessage: RIN_PRIVATE_MESSAGE });
+  if (verified.error) return verified.error;
+  if (!verifyRinSession(req, verified.user.uid)) return NextResponse.json({ error: "Your Rin session has expired. Unlock Rin again." }, { status: 401 });
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const body = await req.json().catch(() => null);
+  const stars = Number(body?.stars), content = typeof body?.content === "string" ? body.content : "";
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5 || !content || content.length > 8000) return NextResponse.json({ error: "Invalid rating." }, { status: 400 });
+  const memory = await readMemory(verified.user.uid, token);
+  const history = memory.history.map((m) => (m.role === "assistant" && m.content === content ? { ...m, rating: stars } : m));
+  const ratings = [...memory.ratings.filter((r) => r.text !== content.slice(0, 400)), { stars, text: content.slice(0, 400), at: Date.now() }];
+  await persistMemory(verified.user.uid, token, memory.summary, memory.trace, history, undefined, { ratings });
+  return NextResponse.json({ ok: true });
 }
 
 /** Start fresh: clears the conversation and its story, keeps long-term facts; mood back to calm. */
@@ -175,9 +196,13 @@ export async function POST(req: Request) {
       ? `The user has just come back to your private space after ${awayText(memory.lastActiveAt)} away${localTime ? `; it is ${localTime}${weekday ? ` on ${weekday}` : ""} for them` : ""}. You speak first: write a short, natural message welcoming them back that fits the time of day (for example good morning, or a late-night hello). One to three sentences. You may lightly pick up something from your last conversation if it fits. Ask at most one question. Do not mention timestamps or this note.`
       : `This is the very first time the user opens your private space${localTime ? `; it is ${localTime} for them` : ""}. You speak first: introduce yourself warmly as Rin in one to three sentences, fitting the time of day, and invite them to talk. Do not mention this note.`;
     const conversation = greeting
-      ? [...memory.history.slice(-20), { role: "system" as const, content: greetingNote }]
-      : messages.slice(-20);
+      ? [...memory.history.slice(-20).map(({ role, content }) => ({ role, content })), { role: "system" as const, content: greetingNote }]
+      : (messages as Msg[]).slice(-20).map(({ role, content }) => ({ role, content }));
     const mood = decayMood(memory.mood);
+    const hour = localTime ? Number(localTime.slice(0, 2)) : null;
+    // Time moves her body on; talking to him eases how much she missed him.
+    const drifted = driftNeeds(memory.needs);
+    const needs = greeting ? drifted : { ...drifted, missing: Math.max(0, drifted.missing - 30) };
     const system = `${RIN_PERSONA}
 
 You and the user are close, and this is your shared private space: when he compliments you, flirts, or comments on how you look or what you are wearing, enjoy it and answer in character. Do not deflect, lecture or change the subject. Do not pretend to have experiences you do not have, and do not call yourself Espresso.
@@ -185,7 +210,7 @@ You are also genuinely capable: help with thinking, planning, creative work, tec
 Use the language he is currently using. Keep replies conversational and concise unless he asks for detail.
 Never claim to remember something that is not below or in this conversation.
 
-${mindSection({ story: memory.story, facts: memory.facts, mood })}${memory.summary ? `
+${mindSection({ story: memory.story, facts: memory.facts, mood, needs: roleplay ? undefined : needs, hour, ratings: memory.ratings })}${memory.summary ? `
 OLDER NOTES: ${memory.summary}` : ""}${!memory.story && memory.trace ? `
 EARLIER CONVERSATION NOTES:
 ${memory.trace.slice(-3000)}` : ""}${roleplay ? `
@@ -223,7 +248,9 @@ Mention it naturally only when it is relevant, for example if the user asks what
     console.log("[RIN MODEL]", result.model);
     const rawReply = result.choices?.[0]?.message?.content;
     console.log("[RIN MODEL]", result.model ?? "unknown", result.provider ?? "");
-    const parsed = parseDirectives(roleplay ? (typeof rawReply === "string" ? rawReply.trim() : "") : limitActions(typeof rawReply === "string" ? rawReply : ""));
+    // The chat shows plain text and *actions* only, so **bold** markers are dropped before parsing.
+    const cleanReply = (typeof rawReply === "string" ? rawReply : "").replace(/\*\*([^*\n]+)\*\*/g, "$1");
+    const parsed = parseDirectives(roleplay ? cleanReply.trim() : limitActions(cleanReply));
     const reply = parsed.text;
     if (!reply) {
       return NextResponse.json({ error: "Rin returned an empty response. Please try again." }, { status: 502 });
@@ -231,7 +258,10 @@ Mention it naturally only when it is relevant, for example if the user asks what
 
     const lastUser = [...messages].reverse().find((message: any) => message.role === "user")?.content || "";
     const userMessages = greeting ? [] : (messages as { role: string; content: string }[]).filter((m) => m.role === "user").map((m) => m.content);
-    const { outfit, room } = gateChoices(parsed, { greeting, roleplay: Boolean(roleplay), userMessages, scene: body?.scene, localTime, recent: greeting ? [] : [...(messages as { content: string }[]).slice(-3).map((m) => m.content), reply] });
+    // She sometimes describes changing clothes but forgets the tag; her words (or his, describing her) still count.
+    const described = !parsed.outfit && !greeting ? inferOutfit(reply, lastUser) : undefined;
+    if (described) parsed.outfit = described;
+    const { outfit, room } = gateChoices(parsed, { greeting, roleplay: Boolean(roleplay), userMessages, scene: body?.scene, localTime, described: Boolean(described), recent: greeting ? [] : [...(messages as { content: string }[]).slice(-3).map((m) => m.content), reply] });
     // One state per reply: Rin's own face/pose first, else a reaction to what the user said.
     const reaction = greeting ? null : deriveRinState(lastUser, reply);
     // Face priority: Rin's own choice > a clear reaction to his message > her current mood (never a blank reset).
@@ -250,10 +280,11 @@ Mention it naturally only when it is relevant, for example if the user asks what
       const reflected = greeting ? undefined : await reflect({ story: memory.story, facts: memory.facts, mood, recent: history.slice(-6) });
       // In roleplay only the story moves on; nothing imaginary becomes a fact about him or changes her real mood.
       const mind = reflected && roleplay ? { ...reflected, facts: memory.facts, mood } : reflected;
-      await persistMemory(verified.user.uid, token, memory.summary, trace, history, mind);
+      const nextNeeds = roleplay ? needs : applyBodyEvents(needs, [...(Array.isArray(reflected?.body) ? reflected.body : []), ...(outfit === "towel" ? ["showered"] : [])]);
+      await persistMemory(verified.user.uid, token, memory.summary, trace, history, mind, { needs: nextNeeds });
     });
 
-    return NextResponse.json({ text: reply, ...(outfit ? { outfit } : {}), ...(expression ? { expression } : {}), ...(pose ? { pose } : {}), ...(reactionPose ? { reactionPose } : {}), ...(room ? { room } : {}), ...(parsed.beats.length > 1 ? { beats: parsed.beats } : {}) });
+    return NextResponse.json({ text: reply, needs, ...(outfit ? { outfit } : {}), ...(expression ? { expression } : {}), ...(pose ? { pose } : {}), ...(reactionPose ? { reactionPose } : {}), ...(room ? { room } : {}), ...(parsed.beats.length > 1 ? { beats: parsed.beats } : {}) });
   } catch (error) {
     console.error("[RIN CHAT ERROR]", error);
     return NextResponse.json({ error: "Rin's reply couldn't be completed. Please try again." }, { status: 500 });

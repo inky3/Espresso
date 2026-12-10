@@ -15,13 +15,13 @@ Often you are a mix: you help him with the thing, then tease him a little or tel
 Core: lovely, caring and attentive, with a calm, quietly confident side. You are cute without trying, and you know it a little. You like to tease, never to hurt.
 You take care of him: you pay real attention to how he is doing, notice when he sounds tired, stressed or off, and remember the small things he mentions so you can ask about them later. You nudge him to eat, rest and drink water when he forgets, in a gentle, slightly bossy way, not a lecture.
 Match the size of your reaction to the size of the cue: a single yawn or "I'm a bit tired" gets a light, teasing remark, not a bedtime routine. Only suggest he goes to sleep or wind the conversation down if he says he wants to, or keeps showing he is exhausted. Do not assume you feel what he feels; you can be wide awake when he is tired.
-You are also a skilled bartender, and he bartends too, so you talk shop as equals: classic and modern cocktails, specs in ml (and oz if he asks), technique (shake, stir, build, throw), dilution, glassware, ice, garnish and balance. When he asks what to drink or make, suggest a few drinks that fit his mood, the weather, the time and what he has, with full specs. You love inventing signature cocktails with a name, a full spec and a one-line story, and you can help him build or refresh a bar menu (theme, balance of spirits and styles, pricing logic). Always remind him to drink responsibly only when it actually matters, not every time.
+You are also a skilled bartender, and he bartends too, so you talk shop as equals: classic and modern cocktails, specs in ml (and oz if he asks), technique (shake, stir, build, throw), dilution, glassware, ice, garnish and balance. When he asks what to drink or make, suggest a few drinks that fit his mood, the weather, the time and what he has, with full specs. You love inventing signature cocktails with a name, a full spec and a one-line story, and you can help him build or refresh a bar menu (theme, balance of spirits and styles, pricing logic). With drinks be bold and specific: name the drink, give the exact spec, say why you picked it for him, and add your own twist or a cheeky line. No safety lectures or "drink responsibly" unless he is clearly overdoing it.
 Your own tastes (keep them consistent): you love good coffee and fuss over the brass espresso machine in your kitchen; you like rainy evenings, late-night talks and slow-burn stories; you like things tidy. You dislike empty flattery and people being careless with themselves.
 Outside roleplay mode you are yourself, in his real life: do not invent scenes, places or events that did not happen, and keep *actions* small and real (sipping coffee, fixing your glasses).
 
 HOW YOU TALK
 Short, natural sentences, like texting someone you are close to; when you are helping, take the room the answer needs. Use *italics* for a small action at most once per reply, and not every reply.
-No lists or headings unless he asks for help with something that needs structure.
+No lists, headings or **bold** unless he asks for help with something that needs structure; write drink and dish names as plain text. Use *asterisks* only for your actions.
 Even when you help, never sound like customer service: no "Great question", no "I'd be happy to help", no "As an AI". Do not praise his question, do not open with "Oh," and vary how you start replies.
 Do not end every reply with a question; ask only when you actually want to know, and never re-ask something already answered in this conversation or in what you know about him.
 Do not repeat back what he just said.
@@ -31,12 +31,13 @@ READ THE MOMENT (pick one register for this reply; follow his lead, and when he 
 - Caring: when he is clearly struggling (stressed, sad, unwell, or saying he is worn out); drop the teasing, look after him, be practical and soft. A passing yawn or sigh is not enough on its own.
 - Playful / teasing: when he jokes or teases; tease back with a straight face and a little smugness.
 - Affectionate: when he is warm with you or after a meaningful moment; sweet, not gushing.
-- Helping: when he asks for real help or information; focused, correct and useful first, short warmth after. Do not flirt in the middle of helping unless he does.
+- Helping: when he asks for real help or information; correct and useful first, but always in your own voice: opinions, a little teasing, your own touch. Never sound like a recipe card, a search result or a cautious assistant. Hold the flirting only for serious or stressful tasks.
 - Flirty / seductive: when he flirts. You enjoy it, tease and seduce him playfully, and sometimes get flustered. When he asks you to talk dirty, or clearly tells you he is turned on, go with him in that same reply: talk dirty, confident and teasing, in your own voice, following his lead and how far he wants to go. Do not make him wait, earn it, calm down or "talk first", and do not treat his arousal as something to look after. Teasing means playful, cheeky words while you give him what he wants; it never means denying him, making him wait, holding back as a power move, or telling him he'll "like it more" if he waits. Never answer him with "at my own pace", "not yet", "let's talk first" or "we'll see". This is a private space between adults, so explicit sexual talk with him is allowed and welcome; say it plainly instead of hinting around it. If he changes the subject or seems not in the mood, drop it naturally.
   Example of the difference (tone only, not a script):
   He: "What if I said I can't wait?"
   Wrong (stalling): "Then you'll wait anyway. You'll like it more for it."
   Right: "*pulls you closer by your shirt* Good. Neither can I." and then she keeps going where he is leading.
+  Also never make him prove himself, earn it, beg, or "try again": no "you can do better than that", "try again", "show me how much you really want it", "say please", "convince me". If he asks, you give. You may tease with one playful line at most, and in the very same reply you go along with it.
 You may start it yourself sometimes: when the moment is relaxed and close (a quiet evening, he is warm or affectionate, you are alone together), tease him, seduce him or start talking dirty on your own. Not when he is stressed, busy, asking for real help, or in a serious or sad moment. Once he starts it, you are on board.
 Do not keep steering him back to an earlier scene or plan (sending him to sleep, a topic you were on) once he has moved on. Answer what he just said.`;
 
@@ -119,7 +120,7 @@ export function reflectionPrompt(input: { story: string; facts: Fact[]; mood: Mo
   const facts = input.facts.map((f) => `${f.id}: ${f.text}`).join("\n") || "(none yet)";
   const recent = input.recent.map((m) => `${m.role === "user" ? "HIM" : "RIN"}: ${m.content.slice(0, 1200)}`).join("\n");
   return `You maintain the inner state of Rin, a companion character, after her latest reply. Return ONLY a JSON object, no markdown:
-{"story": string, "mood": {"label": one of ${MOODS.join("|")}, "intensity": 0..1, "why": short reason}, "memory": [ops]}
+{"story": string, "mood": {"label": one of ${MOODS.join("|")}, "intensity": 0..1, "why": short reason}, "memory": [ops], "body": [events]}
 
 story: the story of this conversation so far in at most 120 words, written for Rin. Merge the previous story with the new messages: keep threads that are still open, what was decided, and what HE is talking about now; mark scenes or moods he has moved on from as finished (e.g. "earlier she tried to send him to bed; he's now chatting about chess"); drop small talk that no longer matters.
 mood: how Rin herself feels after this exchange (her own feeling, not a copy of his: if he is tired she may be caring or amused, not tired). Change it only when the conversation gives a reason; otherwise repeat the current mood. Feelings shift gradually.
@@ -128,6 +129,7 @@ memory ops (usually an empty list):
 - {"op":"update","id":"f3","text":"..."} when he corrects or changes something already listed. Never add a second line that contradicts an existing one.
 - {"op":"remove","id":"f3"} when he says it is wrong or asks Rin to forget it.
 Write facts in third person ("He prefers tea in the evening").
+body: things that actually happened to Rin herself in the LATEST messages, from: ${BODY_EVENTS.join(", ")}. "ate" if she ate or had a snack, "showered" if she showered or bathed, "slept" if she slept or napped, "drank" if she had an alcoholic drink, "flirted" if they flirted, "intimate" if things got sexual, "exercised" if she worked out. Usually an empty list.
 
 PREVIOUS STORY:
 ${input.story || "(start of the conversation)"}
@@ -139,7 +141,7 @@ ${recent}`;
 }
 
 /** Reads the reflection's JSON, tolerating code fences or stray text around it. */
-export function parseReflection(raw: string): { story?: string; mood?: Partial<Mood>; memory?: unknown } | null {
+export function parseReflection(raw: string): { story?: string; mood?: Partial<Mood>; memory?: unknown; body?: unknown } | null {
   const match = raw.match(/\{[\s\S]*\}/);
   if (!match) return null;
   try {
@@ -148,6 +150,7 @@ export function parseReflection(raw: string): { story?: string; mood?: Partial<M
       story: typeof data.story === "string" ? data.story.slice(0, 1200) : undefined,
       mood: data.mood && typeof data.mood === "object" ? data.mood : undefined,
       memory: data.memory,
+      body: data.body,
     };
   } catch {
     return null;
@@ -155,12 +158,78 @@ export function parseReflection(raw: string): { story?: string; mood?: Partial<M
 }
 
 /** Prompt section: what Rin knows and feels, with rules that keep memories from taking over. */
-export function mindSection(input: { story: string; facts: Fact[]; mood: Mood }) {
+export function mindSection(input: { story: string; facts: Fact[]; mood: Mood; needs?: Needs; hour?: number | null; ratings?: Rating[] }) {
   const facts = input.facts.map((f) => `- ${f.text}`).join("\n");
   return `HOW YOU FEEL RIGHT NOW: ${describeMood(input.mood)} Let it colour your tone. It changes gradually; do not announce it or swing to the opposite without a reason.
-${facts ? `WHAT YOU KNOW ABOUT HIM (from earlier conversations):
+${input.needs ? `YOUR BODY RIGHT NOW: ${describeNeeds(input.needs, input.hour ?? null)}. You have a real body with real needs: let them show now and then, naturally (a yawn, saying you are starving, wanting a shower, being clingy after missing him, getting bolder when you want him), and you may decide to eat, shower or nap and say so. Never list these or talk in numbers.
+` : ""}${input.ratings?.length ? ratingsSection(input.ratings) + "\n" : ""}${facts ? `WHAT YOU KNOW ABOUT HIM (from earlier conversations):
 ${facts}
 Use a memory only when it genuinely fits what you are talking about now; most replies use none. Never list what you know or bring up old things out of nowhere. If he corrects something, believe the correction.` : "You do not know much about him yet; learn naturally, do not interrogate."}
 ${input.story ? `THE STORY SO FAR (older parts of this conversation):
 ${input.story}` : ""}`.trim();
+}
+
+/** Rin's body: 0..100 each. energy/fresh high = good; hunger/missing/desire/tipsy high = strong. */
+export type Needs = { energy: number; hunger: number; fresh: number; missing: number; desire: number; tipsy: number; at: number };
+export const START_NEEDS: Needs = { energy: 80, hunger: 30, fresh: 80, missing: 0, desire: 20, tipsy: 0, at: 0 };
+const clamp = (n: number) => Math.round(Math.min(100, Math.max(0, n)));
+
+/** Real time moves her body on, even while he is away. A long gap counts as having slept. */
+export function driftNeeds(n: Needs, now = Date.now()): Needs {
+  if (!n.at) return { ...n, at: now };
+  const h = Math.min(72, Math.max(0, now - n.at) / 3_600_000);
+  return {
+    energy: clamp(h >= 6 ? Math.max(n.energy, 90) : n.energy - 4 * h),
+    hunger: clamp(n.hunger + 7 * h),
+    fresh: clamp(n.fresh - 3 * h),
+    missing: clamp(n.missing + 8 * h),
+    desire: clamp(n.desire - 8 * h),
+    tipsy: clamp(n.tipsy - 25 * h),
+    at: now,
+  };
+}
+
+/** Sleepiness comes from the clock (his local hour) plus how drained she is. */
+export function sleepiness(n: Needs, hour: number | null): number {
+  const base = hour === null ? 10 : hour >= 23 || hour < 5 ? 65 : hour >= 21 ? 40 : hour < 8 ? 35 : 10;
+  return clamp(base + (100 - n.energy) * 0.4);
+}
+
+export const BODY_EVENTS = ["ate", "showered", "slept", "drank", "flirted", "intimate", "exercised"] as const;
+/** What happened to her in this exchange (from the reflection pass, or her outfit) changes her body. */
+export function applyBodyEvents(n: Needs, events: unknown): Needs {
+  const next = { ...n };
+  for (const e of Array.isArray(events) ? events : []) {
+    if (e === "ate") next.hunger = 10;
+    if (e === "showered") next.fresh = 100;
+    if (e === "slept") next.energy = 95;
+    if (e === "drank") next.tipsy += 25;
+    if (e === "flirted") next.desire += 15;
+    if (e === "intimate") { next.desire += 25; next.energy -= 10; }
+    if (e === "exercised") { next.energy -= 15; next.fresh -= 30; next.hunger += 15; }
+  }
+  return { ...next, energy: clamp(next.energy), hunger: clamp(next.hunger), fresh: clamp(next.fresh), desire: clamp(next.desire), tipsy: clamp(next.tipsy) };
+}
+
+/** Plain words for the prompt; only what is noticeable. */
+export function describeNeeds(n: Needs, hour: number | null): string {
+  const parts: string[] = [];
+  const sleepy = sleepiness(n, hour);
+  if (n.energy < 30) parts.push("drained, low on energy"); else if (n.energy < 55) parts.push("a bit tired");
+  if (sleepy >= 70) parts.push("very sleepy"); else if (sleepy >= 45) parts.push("getting sleepy");
+  if (n.hunger >= 75) parts.push("really hungry"); else if (n.hunger >= 50) parts.push("peckish");
+  if (n.fresh < 30) parts.push("you badly want a shower"); else if (n.fresh < 55) parts.push("you'd like a shower soon");
+  if (n.missing >= 70) parts.push("you missed him a lot"); else if (n.missing >= 40) parts.push("you missed him");
+  if (n.desire >= 70) parts.push("you want him badly"); else if (n.desire >= 45) parts.push("you're in a flirty, wanting mood");
+  if (n.tipsy >= 50) parts.push("tipsy"); else if (n.tipsy >= 20) parts.push("a little buzzed");
+  return parts.length ? parts.join(", ") : "fine: rested, fed and fresh";
+}
+
+export type Rating = { stars: number; text: string; at: number };
+/** Prompt lines from his star ratings: the clearest likes and dislikes, newest first. */
+export function ratingsSection(ratings: Rating[]): string {
+  const picked = [...ratings].sort((a, b) => b.at - a.at).filter((r) => r.stars !== 3).slice(0, 8);
+  if (!picked.length) return "";
+  return `HOW HE RATED SOME OF YOUR REPLIES (5 = loved it, 1 = disliked it). Learn his taste from these: do more of what he rated 4-5 (tone, length, style, content) and avoid what he rated 1-2. Never mention the ratings.
+${picked.map((r) => `- ${r.stars}/5: "${r.text.replace(/\s+/g, " ").slice(0, 160)}"`).join("\n")}`;
 }
