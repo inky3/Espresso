@@ -223,7 +223,9 @@ Mention it naturally only when it is relevant, for example if the user asks what
     console.log("[RIN MODEL]", result.model);
     const rawReply = result.choices?.[0]?.message?.content;
     console.log("[RIN MODEL]", result.model ?? "unknown", result.provider ?? "");
-    const parsed = parseDirectives(roleplay ? (typeof rawReply === "string" ? rawReply.trim() : "") : limitActions(typeof rawReply === "string" ? rawReply : ""));
+    // The chat shows plain text and *actions* only, so **bold** markers are dropped before parsing.
+    const cleanReply = (typeof rawReply === "string" ? rawReply : "").replace(/\*\*([^*\n]+)\*\*/g, "$1");
+    const parsed = parseDirectives(roleplay ? cleanReply.trim() : limitActions(cleanReply));
     const reply = parsed.text;
     if (!reply) {
       return NextResponse.json({ error: "Rin returned an empty response. Please try again." }, { status: 502 });
