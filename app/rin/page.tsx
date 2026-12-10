@@ -18,6 +18,9 @@ function renderMessage(content: string) {
   );
 }
 
+/** His local date, YYYY-MM-DD; her shower ticks reset when it changes. */
+const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 const SCENE_KEY = "rin-scene";
 /** The scene (room, outfit, face) as it was left, so a refresh picks up where things were. */
 function savedScene(): { room?: RoomId; outfit?: string; expression?: string; manualOutfit?: string; roomLocked?: boolean } {
@@ -234,6 +237,7 @@ function RinPage() {
           scene: currentScene(),
           ...(roleplayRef.current ? { roleplay: roleplayRef.current } : {}),
           localTime: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
+          localDate: localDate(),
           weekday: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][now.getDay()],
         }),
       });
@@ -358,6 +362,7 @@ function RinPage() {
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
         body: JSON.stringify({
           localTime: `${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`,
+          localDate: localDate(),
           ...(roleplayRef.current ? { roleplay: roleplayRef.current } : {}),
           messages: nextMessages.slice(-20),
           scene: currentScene(),
@@ -526,6 +531,10 @@ function RinPage() {
               </div>
               {statsOpen && needs && (
                 <div className={`${mobileChatOpen ? "grid" : "hidden"} mt-3 grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-white/[0.07] bg-black/20 p-3 lg:grid`}>
+                  {(() => { const s = needs.shower?.date === localDate() ? needs.shower : null; return (
+                    <div className="col-span-2 flex gap-3 font-mono text-[9px] uppercase tracking-[0.15em] text-zinc-500">
+                      <span>Morning shower {s?.morning ? "✓" : "✗"}</span><span>Night shower {s?.night ? "✓" : "✗"}</span>
+                    </div>); })()}
                   {([
                     ["Energy", needs.energy],
                     ["Sleepy", sleepiness(needs, new Date().getHours())],
