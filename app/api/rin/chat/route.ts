@@ -264,7 +264,7 @@ Mention it naturally only when it is relevant, for example if the user asks what
     // She sometimes describes changing clothes but forgets the tag; her words (or his, describing her) still count.
     const described = !parsed.outfit && !greeting ? inferOutfit(reply, lastUser) : undefined;
     if (described) parsed.outfit = described;
-    const { outfit, room } = gateChoices(parsed, { greeting, roleplay: Boolean(roleplay), userMessages, scene: body?.scene, localTime, described: Boolean(described), showered: showeredNow(needs, localDate, hour), recent: greeting ? [] : [...(messages as { content: string }[]).slice(-3).map((m) => m.content), reply] });
+    const { outfit, room } = gateChoices(parsed, { greeting, roleplay: Boolean(roleplay), userMessages, scene: body?.scene, localTime, described: Boolean(described), showered: showeredNow(needs, localDate, hour), recent: greeting ? [] : [...(messages as { content: string }[]).slice(-10).map((m) => m.content), reply] });
     // One state per reply: Rin's own face/pose first, else a reaction to what the user said.
     const reaction = greeting ? null : deriveRinState(lastUser, reply);
     // Face priority: Rin's own choice > a clear reaction to his message > her current mood (never a blank reset).
