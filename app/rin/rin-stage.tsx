@@ -28,6 +28,7 @@ const AVAILABLE_FACES: Record<OutfitArt, FaceArt[]> = {
   pajamasopen: ["neutral", "teasing-1", "embarrassed", "flustered-teasing"],
   apron: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   maid: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
+  bartender: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   towel: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   pajamas: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
 };
@@ -45,6 +46,7 @@ const AVAILABLE_POSES: Record<OutfitArt, PoseId[]> = {
   pajamasopen: ["seduce-1"],
   apron: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   maid: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
+  bartender: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   towel: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
 };
 
@@ -52,6 +54,7 @@ const AVAILABLE_POSES: Record<OutfitArt, PoseId[]> = {
 const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>> = {
   casual: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
   apron: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
+  bartender: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
   maid: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
   towel: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
   pajamas: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
@@ -74,6 +77,7 @@ export const SUPPORTED_OUTFITS = [
   { id: "casualoff", label: "Casual · camisole" },
   { id: "apron", label: "Apron" },
   { id: "towel", label: "Towel" },
+  { id: "bartender", label: "Bartender" },
   { id: "maid", label: "Maid" },
   { id: "afterdark", label: "After Dark" },
   { id: "afterdarkoff", label: "After Dark · shrug off" },
