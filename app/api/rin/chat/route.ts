@@ -285,7 +285,7 @@ Mention it naturally only when it is relevant, for example if the user asks what
       const mind = reflected && roleplay ? { ...reflected, facts: memory.facts, mood } : reflected;
       const events = Array.isArray(reflected?.body) ? reflected.body : [];
       const bathed = applyBodyEvents(needs, events);
-      const nextNeeds = roleplay ? needs : outfit === "towel" || events.includes("showered") ? markShower(bathed, localDate, hour) : bathed;
+      const nextNeeds = roleplay ? needs : outfit === "towel" || outfit === "shower" || events.includes("showered") ? markShower(bathed, localDate, hour) : bathed;
       await persistMemory(verified.user.uid, token, memory.summary, trace, history, mind, { needs: nextNeeds });
     });
 
