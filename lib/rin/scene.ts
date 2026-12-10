@@ -4,7 +4,7 @@
  * replies match what the user actually sees.
  */
 
-export type OutfitArt = "casual" | "hoodie" | "shirt" | "afterdark" | "knitdress" | "pajamas";
+export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "afterdarkoff" | "pajamas" | "pajamasopen" | "towel" | "apron" | "maid" | "bartender";
 export const ROOMS = [
   { id: "kitchen", label: "Kitchen" },
   { id: "bedroom", label: "Bedroom" },
@@ -17,18 +17,26 @@ export function outfitArt(outfit: string): OutfitArt {
   if (outfit === "relaxed") return "hoodie";
   if (outfit === "homewear") return "shirt";
   if (outfit === "pajamas" || outfit === "sleepwear") return "pajamas";
-  if (outfit === "afterdark") return "afterdark";
-  if (outfit === "knitdress") return "knitdress";
+  if (outfit === "pajamasopen" || outfit === "towel" || outfit === "apron" || outfit === "maid" || outfit === "bartender") return outfit;
+  if (outfit === "afterdark" || outfit === "afterdarkoff") return outfit;
+  if (outfit === "casualloose" || outfit === "casualoff") return outfit;
   return "casual";
 }
 
 const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
-  casual: "a cream oversized cable-knit sweater and a dark brown pleated skirt",
+  casual: "a cream oversized cable-knit sweater, a dark brown pleated mini skirt, black knee-high socks and brown loafers",
+  casualloose: "your cream cable-knit sweater pulled loose and slipping off one shoulder, a camisole strap showing, with the dark brown pleated skirt",
+  casualoff: "a fitted white camisole and the dark brown pleated skirt, your cream sweater off",
   hoodie: "an oversized charcoal-gray hoodie with the hood down and black lounge shorts",
   shirt: "an oversized white button-up shirt slipping off one shoulder, with short gray lounge shorts underneath",
-  afterdark: "a cropped black hoodie left unzipped over a black bra and matching lingerie, with thigh garter straps",
-  knitdress: "a cozy beige cable-knit sweater dress with a dark brown pleated skirt",
-  pajamas: "soft white pinstriped short-sleeve pajamas with matching shorts tied with a little bow, barefoot",
+  afterdark: "a black cropped hoodie shrug with an open front over a black triangle bra, matching black panties, black thigh-high stockings and thigh garter rings",
+  afterdarkoff: "only your black triangle bra and matching panties, black thigh-high stockings and thigh garter rings, your hoodie shrug off",
+  pajamas: "loose white satin short-sleeve pajamas with black piping and matching short shorts, nothing underneath, barefoot",
+  apron: "only a white frilly cooking apron over bare skin with short denim shorts, hair in a loose low ponytail, barefoot",
+  maid: "a two-piece maid outfit: frilly maid headband, choker with a black bow, black frilly halter bra top, bare midriff, black ruffled mini skirt with a white half apron, a frilly thigh garter, frilly ankle socks and black mary janes",
+  bartender: "a sexy bartender look: white shirt with rolled sleeves unbuttoned low and tied at the waist, an open black vest, a black bow tie, a black pencil mini skirt with a slit, lace-top stockings on garter straps and black heels",
+  towel: "only a white fluffy bath towel wrapped and tucked at your chest, hair still damp from the shower, barefoot",
+  pajamasopen: "your white satin pajama shirt with the top buttons undone, slipping off one shoulder, and the matching shorts, nothing underneath, barefoot",
 };
 
 const ROOM_DESCRIPTIONS: Record<RoomId, string> = {
@@ -42,7 +50,7 @@ export function isNightAt(date = new Date()) {
 }
 
 /** Outfits Rin can choose for herself (catalogue IDs that have artwork). */
-export const WARDROBE = ["casual", "relaxed", "homewear", "afterdark", "knitdress", "pajamas"] as const;
+export const WARDROBE = ["casual", "casualloose", "casualoff", "apron", "towel", "bartender", "maid", "afterdark", "afterdarkoff", "pajamas", "pajamasopen"] as const;
 export type WardrobeId = (typeof WARDROBE)[number];
 
 /** Faces Rin can ask for. The stage maps them to the closest existing art. */
@@ -52,7 +60,7 @@ export const EXPRESSION_IDS = [
 ] as const;
 
 /** Strong-moment poses Rin can strike briefly. */
-export const POSE_IDS = ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"] as const;
+export const POSE_IDS = ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3", "shake", "stir", "pour", "serve"] as const;
 export type PoseId = (typeof POSE_IDS)[number];
 
 const POSE_NOTES: Record<PoseId, string> = {
@@ -64,15 +72,24 @@ const POSE_NOTES: Record<PoseId, string> = {
   "seduce-1": "a flirty, confident pose — only when the user is flirting with you and you want to tease back",
   "seduce-2": "a playful seductive pose — only when things are getting spicy and you feel bold",
   "seduce-3": "your most daring pose — only when you really want to make an impression",
+  shake: "shaking a cocktail shaker — only in your bartender outfit, while you make him a shaken drink",
+  stir: "stirring a mixing glass — only in your bartender outfit, for a stirred drink",
+  pour: "straining a drink into the glass — only in your bartender outfit, when the drink is ready",
+  serve: "sliding the finished drink to him with a wink — only in your bartender outfit, when you hand it over",
 };
 
 const WARDROBE_NOTES: Record<WardrobeId, string> = {
   casual: `${OUTFIT_DESCRIPTIONS.casual} (everyday, daytime)`,
-  relaxed: `${OUTFIT_DESCRIPTIONS.hoodie} (cozy, relaxing, chilly evenings)`,
-  homewear: `${OUTFIT_DESCRIPTIONS.shirt} (sleepwear: only at bedtime, late at night or when you or he are heading to bed)`,
+  casualloose: `${OUTFIT_DESCRIPTIONS.casualloose} (first step out of your casual outfit, only in a flirty moment)`,
+  casualoff: `${OUTFIT_DESCRIPTIONS.casualoff} (second step, only after the sweater is already loose, in a flirty moment)`,
+  apron: `${OUTFIT_DESCRIPTIONS.apron} (for cooking or baking in the kitchen)`,
+  maid: `${OUTFIT_DESCRIPTIONS.maid} (playful dress-up to tease him, only in a flirty mood; ask him first)`,
+  bartender: `${OUTFIT_DESCRIPTIONS.bartender} (when you mix drinks for him or talk cocktails and bartending)`,
+  towel: `${OUTFIT_DESCRIPTIONS.towel} (only right after a shower or bath)`,
   afterdark: `${OUTFIT_DESCRIPTIONS.afterdark} (only when things get dirty between you, whether he starts it or you do; ask him first)`,
-  knitdress: `${OUTFIT_DESCRIPTIONS.knitdress} (cute, date-ready, autumn afternoons)`,
+  afterdarkoff: `${OUTFIT_DESCRIPTIONS.afterdarkoff} (next step after After Dark, only when things are already dirty)`,
   pajamas: `${OUTFIT_DESCRIPTIONS.pajamas} (sleepwear: only at bedtime, late at night or when you or he are heading to bed)`,
+  pajamasopen: `${OUTFIT_DESCRIPTIONS.pajamasopen} (next step after pajamas, only in a flirty or dirty moment in bed)`,
 };
 
 /** Builds the scene note for Rin's system prompt. Unknown values are ignored. */
@@ -82,6 +99,7 @@ export function describeScene(scene: unknown): string | null {
   const lines: string[] = [];
   if (typeof outfit === "string" && outfit.length <= 32) {
     lines.push(`You are wearing ${OUTFIT_DESCRIPTIONS[outfitArt(outfit)]}.`);
+    lines.push("He can see you on screen in exactly this outfit, so your *actions* must match it: tease with it, adjust it, let it slip a little, but never describe taking it off or being undressed unless you change outfit with a tag.");
   }
   if (typeof room === "string" && room in ROOM_DESCRIPTIONS) {
     lines.push(`You are in ${ROOM_DESCRIPTIONS[room as RoomId]}.`);
@@ -107,9 +125,9 @@ To move, end your reply with [[room:ID]] on its own line. You may mention it nat
 
 When the user asks you to wear one of these outfits or to move to one of these rooms, do it in that same reply: you can tease them about it or react in character, but you go along with it and include the tag. Do not refuse, bargain, or put it off.
 To change outfit, end your reply with [[outfit:ID]] on its own line, using an ID from the list. You may mention changing in your own words, but never mention or explain the tag.
-You may also end your reply with [[expression:ID]] to choose the face you show for this reply. IDs: ${[...EXPRESSION_IDS.filter((id) => !/^teasing-\d$/.test(id)), "teasing"].join(", ")}.
+Put [[expression:ID]] right before the sentence it belongs to, so your face follows what you are saying; you may change it up to 3 times in one reply as your feelings shift. IDs: ${[...EXPRESSION_IDS.filter((id) => !/^teasing-\d$/.test(id)), "teasing"].join(", ")}.
 Notes: "teasing" is for playfully teasing the user. "flustered-teasing" is for when you are really trying to tease them to get their attention. "unintended-teasing" is for when you tease or say something suggestive without meaning to.
-For a strong moment only, you may add [[pose:ID]]; it shows for a few seconds, then you relax. Use it rarely, at most once every several replies. Seduce poses are only for when the user is flirting and you want to flirt back — she asks first. Poses:
+For a strong moment, put [[pose:ID]] right before the sentence where you move; it shows for a few seconds, then you relax. Up to 2 poses in one reply when the moment calls for it (up to 3 when you make him a drink in your bartender outfit: shake or stir, then pour, then serve); most replies need none. Seduce poses are only for when the user is flirting and you want to flirt back — she asks first. Poses:
 ${POSE_IDS.map((id) => `- ${id}: ${POSE_NOTES[id]}`).join("\n")}`;
 }
 
@@ -117,7 +135,7 @@ const ASKED_OUTFIT = /\b(wear|put on|change|switch|outfit|dress|clothes|get chan
 const ASKED_ROOM = /\b(go|move|come|head|let'?s)\b[^.?!]*\b(kitchen|bedroom|room|bed)\b|ไปห้อง|ไปครัว/i;
 const ASKED_AFTERDARK = /after ?dark|lingerie|something (sexier|more revealing)/i;
 const BEDTIME = /\b(sleep|sleepy|bed|bedtime|good ?night|night night|tired|nap)\b|นอน|ง่วง|ฝันดี/i;
-const DIRTY = /\b(horny|turned on|turn me on|aroused|naked|nude|undress|strip|dirty|sex|fuck|cum|moan|wet for|hard for|touch me|touch you|take (it|this|that) off)\b|เงี่ยน|เซ็กส์|ถอด/i;
+export const DIRTY = /\b(horny|turned on|turn me on|aroused|naked|nude|undress|strip|dirty|sex|fuck|cum|moan|wet for|hard for|touch me|touch you|take (it|this|that) off)\b|เงี่ยน|เซ็กส์|ถอด/i;
 
 /**
  * Decides which of Rin's own outfit/room choices actually apply.
@@ -126,7 +144,7 @@ const DIRTY = /\b(horny|turned on|turn me on|aroused|naked|nude|undress|strip|di
  */
 export function gateChoices(
   choice: { outfit?: WardrobeId; room?: RoomId },
-  ctx: { greeting: boolean; userMessages: string[]; scene: unknown; localTime?: string | null; recent?: string[] },
+  ctx: { greeting: boolean; roleplay?: boolean; userMessages: string[]; scene: unknown; localTime?: string | null; recent?: string[] },
 ): { outfit?: WardrobeId; room?: RoomId } {
   const scene = (ctx.scene && typeof ctx.scene === "object" ? ctx.scene : {}) as Record<string, unknown>;
   const last = ctx.userMessages.at(-1) ?? "";
@@ -135,14 +153,48 @@ export function gateChoices(
   if (outfit) {
     const current = typeof scene.outfit === "string" ? outfitArt(scene.outfit) : null;
     const asked = ASKED_OUTFIT.test(last);
-    if (ctx.greeting || outfitArt(outfit) === current) outfit = undefined;
+    if ((ctx.greeting && !ctx.roleplay) || outfitArt(outfit) === current) outfit = undefined;
+    // In roleplay the scene decides what she wears; only his manual lock still wins.
+    else if (ctx.roleplay) { if (scene.outfitLocked === true && !asked) outfit = undefined; }
     else if (scene.outfitLocked === true && !asked) outfit = undefined;
-    else if (outfit === "pajamas" || outfit === "homewear") {
+    // Casual stages move one step at a time (casual → loose → off), only in a flirty moment or when he asks.
+    // Pajama shirt opens only from pajamas, in a flirty moment or when he asks.
+    else if (outfit === "pajamasopen") {
+      const mood = (ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => DIRTY.test(m) || /flirt|teas|cute|sexy|hot|kiss|seduc/i.test(m));
+      if (!asked && (current !== "pajamas" || !mood)) outfit = undefined;
+    }
+    else if (outfit === "casualloose" || outfit === "casualoff") {
+      const step = outfit === "casualloose" ? current === "casual" || current === "casualoff" : current === "casualloose" || (asked && current === "casual");
+      const mood = (ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => DIRTY.test(m) || /flirt|teas|cute|sexy|hot|kiss|seduc/i.test(m));
+      if (!step || (!asked && !mood)) outfit = undefined;
+    }
+    // Putting the sweater back on is always fine; otherwise everyday outfits only change when he asks.
+    else if (!asked && outfit === "casual" && (current === "casualloose" || current === "casualoff")) { /* keep */ }
+    else if (!asked && outfit === "casual") outfit = undefined;
+    else if (outfit === "apron") {
+      // Only when cooking or food comes up, unless he asked.
+      if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /cook|bake|baking|kitchen|dinner|lunch|breakfast|food|ทำอาหาร|ทำกับข้าว/i.test(m))) outfit = undefined;
+    }
+    else if (outfit === "maid") {
+      // Dress-up: only in a flirty or dirty moment, unless he asked.
+      if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => DIRTY.test(m) || /flirt|teas|sexy|hot|seduc|maid|master/i.test(m))) outfit = undefined;
+    }
+    else if (outfit === "bartender") {
+      // Only when drinks or bartending come up, unless he asked.
+      if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /cocktail|drink|bartend|\bbar\b|shaker|whisk(e)?y|\bgin\b|\brum\b|vodka|tequila|wine|beer|ค็อกเทล|เหล้า|บาร์/i.test(m))) outfit = undefined;
+    }
+    else if (outfit === "towel") {
+      // Only around a shower or bath, unless he asked.
+      if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /shower|bath|wash|อาบน้ำ/i.test(m))) outfit = undefined;
+    }
+    else if (outfit === "pajamas") {
       // Bedtime only: late local time (21:00–05:59) or bed/sleep talk, unless he asked.
       const hour = ctx.localTime ? Number(ctx.localTime.slice(0, 2)) : null;
       const late = hour === null ? scene.time === "night" : hour >= 21 || hour < 6;
       if (!asked && !late && !BEDTIME.test(last)) outfit = undefined;
-    } else if (outfit === "afterdark") {
+    } else if (outfit === "afterdark" || outfit === "afterdarkoff") {
+      // The shrug comes off only once she is already in After Dark (or he asks).
+      if (outfit === "afterdarkoff" && current !== "afterdark" && !asked) outfit = undefined;
       // Only in a dirty moment: his recent messages or her own reply (she may be the one who starts it).
       const recent = ctx.recent ?? ctx.userMessages.slice(-2);
       if (!ASKED_AFTERDARK.test(last) && !recent.some((m) => DIRTY.test(m))) outfit = undefined;
@@ -164,26 +216,58 @@ export function limitActions(text: string): string {
   }).split("\n").map((line) => line.trimEnd()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-/** Removes Rin's [[outfit:…]] / [[expression:…]] tags from a reply and returns the valid choices. */
-export function parseDirectives(reply: string): { text: string; outfit?: WardrobeId; expression?: string; pose?: PoseId; room?: RoomId } {
+export type Beat = { text: string; expression?: string; pose?: PoseId };
+
+/**
+ * Removes Rin's [[…]] tags and returns her choices. Face/pose tags placed mid-reply split it into
+ * beats, so her expression can change sentence by sentence as the reply appears.
+ */
+export function parseDirectives(reply: string): { text: string; outfit?: WardrobeId; expression?: string; pose?: PoseId; room?: RoomId; beats: Beat[] } {
   let room: RoomId | undefined;
   let outfit: WardrobeId | undefined;
-  let expression: string | undefined;
-  let pose: PoseId | undefined;
-  const text = reply
-    .replace(/\[\[\s*(outfit|expression|pose|room)\s*:\s*([a-z_-]+)\s*\]\]/gi, (_, kind: string, id: string) => {
-      const value = id.toLowerCase();
-      if (kind.toLowerCase() === "room" && ROOMS.some((r) => r.id === value)) room = value as RoomId;
-      if (kind.toLowerCase() === "pose" && (POSE_IDS as readonly string[]).includes(value)) pose = value as PoseId;
-      if (kind.toLowerCase() === "outfit" && (WARDROBE as readonly string[]).includes(value)) outfit = value as WardrobeId;
-      if (kind.toLowerCase() === "expression") {
-        // "teasing" has three interchangeable images: pick one at random.
-        if (value === "teasing") expression = `teasing-${1 + Math.floor(Math.random() * 3)}`;
-        else if ((EXPRESSION_IDS as readonly string[]).includes(value)) expression = value;
-      }
-      return "";
-    })
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  return { text, outfit, expression, pose, room };
+  const beats: Beat[] = [{ text: "" }];
+  for (const part of reply.split(/(\[\[[^\]\n]{0,40}\]\])/)) {
+    const tag = part.match(/^\[\[\s*(?:(outfit|expression|pose|room)\s*:\s*)?([a-z0-9_-]+)\s*\]\]$/i);
+    if (!tag) {
+      // Any other [[…]] is a malformed tag: never show it.
+      if (!/^\[\[[^\]\n]{0,40}\]\]$/.test(part)) beats[beats.length - 1].text += part;
+      continue;
+    }
+    const value = tag[2].toLowerCase();
+    // A bare [[seduce-1]] or [[happy]] (wrong format some models use) is read by what the ID is.
+    const kind = tag[1]?.toLowerCase()
+      ?? ((POSE_IDS as readonly string[]).includes(value) ? "pose"
+        : [...EXPRESSION_IDS, "teasing"].includes(value) ? "expression"
+        : (WARDROBE as readonly string[]).includes(value) ? "outfit"
+        : ROOMS.some((r) => r.id === value) ? "room" : "");
+    if (kind === "room" && ROOMS.some((r) => r.id === value)) room = value as RoomId;
+    if (kind === "outfit" && (WARDROBE as readonly string[]).includes(value)) outfit = value as WardrobeId;
+    if (kind !== "expression" && kind !== "pose") continue;
+    let beat = beats[beats.length - 1];
+    if (beat.text.trim()) { beat = { text: "" }; beats.push(beat); }
+    if (kind === "pose" && (POSE_IDS as readonly string[]).includes(value)) beat.pose = value as PoseId;
+    if (kind === "expression") {
+      // "teasing" has three interchangeable images: pick one at random.
+      if (value === "teasing") beat.expression = `teasing-${1 + Math.floor(Math.random() * 3)}`;
+      else if ((EXPRESSION_IDS as readonly string[]).includes(value)) beat.expression = value;
+    }
+  }
+  // Tags at the very end (the old "end your reply with…" style) set the face for the whole reply.
+  const last = beats[beats.length - 1];
+  if (beats.length > 1 && !last.text.trim()) {
+    beats.pop();
+    beats[0].expression ??= last.expression;
+    beats[0].pose ??= last.pose;
+  }
+  beats.forEach((beat, i) => {
+    beat.text = beat.text.replace(/\n{3,}/g, "\n\n");
+    // a removed tag leaves a space on both sides: keep one
+    if (i > 0 && /\s$/.test(beats[i - 1].text)) beat.text = beat.text.replace(/^[ \t]+/, "");
+  });
+  beats[0].text = beats[0].text.trimStart();
+  beats[beats.length - 1].text = beats[beats.length - 1].text.trimEnd();
+  const kept = beats.filter((b, i) => i === 0 || b.text.trim());
+  kept[0].text = kept[0].text.replace(/^(\*[^*\n]+\*)[ \t]+(?=\S)/, "$1\n\n");
+  const text = kept.map((b) => b.text).join("").replace(/\n{3,}/g, "\n\n").trim();
+  return { text, outfit, expression: kept[0].expression, pose: kept[0].pose, room, beats: kept };
 }

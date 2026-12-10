@@ -1,5 +1,5 @@
 import { NextResponse, after } from "next/server";
-import { describeScene, gateChoices, limitActions, parseDirectives } from "@/lib/rin/scene";
+import { describeScene, DIRTY, gateChoices, limitActions, parseDirectives } from "@/lib/rin/scene";
 import { deriveRinState } from "@/lib/rin/character-state";
 import { applyFactOps, CALM, decayMood, mindSection, moodFace, parseReflection, reflectionPrompt, RIN_PERSONA, stepMood, type Fact, type Mood } from "@/lib/rin/mind";
 import { FIREBASE_PROJECT_ID } from "@/lib/firebase-config";
@@ -88,6 +88,8 @@ async function persistMemory(uid: string, token: string, summary: string, trace:
   }
 }
 
+const TEASING_FACES = ["teasing-1", "teasing-2", "teasing-3", "flustered-teasing"];
+
 /** Background pass: asks the model how the story, mood and memory change after this exchange. Returns undefined on failure. */
 async function reflect(input: { story: string; facts: Fact[]; mood: Mood; recent: Msg[] }) {
   try {
@@ -159,14 +161,17 @@ export async function POST(req: Request) {
 
     const memory = await readMemory(verified.user.uid, token);
     const scene = describeScene(body?.scene);
+    const roleplay = typeof body?.roleplay === "string" ? body.roleplay.trim().slice(0, 1500) : "";
 
     // Rin speaks first only when the user has been away long enough (or has never talked to her).
-    if (greeting && memory.lastActiveAt && Date.now() - memory.lastActiveAt < GREETING_AFTER_MS) {
+    if (greeting && !roleplay && memory.history.length && memory.lastActiveAt && Date.now() - memory.lastActiveAt < GREETING_AFTER_MS) {
       return NextResponse.json({ skipped: true });
     }
     const localTime = typeof body?.localTime === "string" && /^\d{2}:\d{2}$/.test(body.localTime) ? body.localTime : null;
     const weekday = WEEKDAYS.includes(body?.weekday) ? body.weekday : null;
-    const greetingNote = memory.history.length
+    const greetingNote = roleplay
+      ? "He has just set up the roleplay scene described below. You speak first: open the scene in character with a short *action* that sets the moment and your first line. Two to four sentences. Do not mention this note."
+      : memory.history.length
       ? `The user has just come back to your private space after ${awayText(memory.lastActiveAt)} away${localTime ? `; it is ${localTime}${weekday ? ` on ${weekday}` : ""} for them` : ""}. You speak first: write a short, natural message welcoming them back that fits the time of day (for example good morning, or a late-night hello). One to three sentences. You may lightly pick up something from your last conversation if it fits. Ask at most one question. Do not mention timestamps or this note.`
       : `This is the very first time the user opens your private space${localTime ? `; it is ${localTime} for them` : ""}. You speak first: introduce yourself warmly as Rin in one to three sentences, fitting the time of day, and invite them to talk. Do not mention this note.`;
     const conversation = greeting
@@ -183,7 +188,10 @@ Never claim to remember something that is not below or in this conversation.
 ${mindSection({ story: memory.story, facts: memory.facts, mood })}${memory.summary ? `
 OLDER NOTES: ${memory.summary}` : ""}${!memory.story && memory.trace ? `
 EARLIER CONVERSATION NOTES:
-${memory.trace.slice(-3000)}` : ""}${scene ? `
+${memory.trace.slice(-3000)}` : ""}${roleplay ? `
+ROLEPLAY MODE (he set this up; stay in it until he ends it):
+Scenario: ${roleplay}
+Play your part in this scenario. You are Rin with your own looks unless the scenario gives you another role or name. Here the HOW YOU TALK limits on length and actions do not apply: write long, immersive replies like a good roleplay partner, usually three to six paragraphs. Mix *italic narration* of what you do, feel and notice (the room, light, sounds, smells, his body language, small physical details) with your spoken lines. React to everything he does, show your inner thoughts in your actions, and keep the story moving: add events, complications and choices, and end on a moment that invites his next move rather than a question. Never write his actions, words or feelings for him. Stay in the scene: do not break character or call it roleplay unless he writes in (OOC) or ends it. If the scene calls for a different outfit, use an outfit tag. Things that happen in the scene are imaginary, not facts about him.` : ""}${scene ? `
 CURRENT SCENE (exactly what the user sees on screen right now; treat it as true):
 ${scene}
 Mention it naturally only when it is relevant, for example if the user asks what you are wearing or comments on it. Do not describe it unprompted in every reply.` : ""}`;
@@ -196,7 +204,9 @@ Mention it naturally only when it is relevant, for example if the user asks what
       },
       body: JSON.stringify({
         // OpenRouter tries these in order, so a wrong or unavailable first ID falls back to the old model.
-        models: [process.env.RIN_MODEL || "thedrummer/cydonia-24b-v4.1"], // uncensored roleplay model; RIN_MODEL in Vercel overrides it,
+        models: [process.env.RIN_MODEL || "thedrummer/cydonia-24b-v4.1"], // uncensored roleplay model; RIN_MODEL in Vercel overrides it
+        frequency_penalty: 0.4, // smaller roleplay models repeat whole phrases; this nudges them to vary
+        presence_penalty: 0.3,
         messages: [{ role: "system", content: system }, ...conversation],
         temperature: 0.75,
       }),
@@ -213,32 +223,37 @@ Mention it naturally only when it is relevant, for example if the user asks what
     console.log("[RIN MODEL]", result.model);
     const rawReply = result.choices?.[0]?.message?.content;
     console.log("[RIN MODEL]", result.model ?? "unknown", result.provider ?? "");
-    const parsed = parseDirectives(typeof rawReply === "string" ? rawReply : "");
-    const reply = limitActions(parsed.text);
+    const parsed = parseDirectives(roleplay ? (typeof rawReply === "string" ? rawReply.trim() : "") : limitActions(typeof rawReply === "string" ? rawReply : ""));
+    const reply = parsed.text;
     if (!reply) {
       return NextResponse.json({ error: "Rin returned an empty response. Please try again." }, { status: 502 });
     }
 
     const lastUser = [...messages].reverse().find((message: any) => message.role === "user")?.content || "";
     const userMessages = greeting ? [] : (messages as { role: string; content: string }[]).filter((m) => m.role === "user").map((m) => m.content);
-    const { outfit, room } = gateChoices(parsed, { greeting, userMessages, scene: body?.scene, localTime, recent: greeting ? [] : [...(messages as { content: string }[]).slice(-3).map((m) => m.content), reply] });
+    const { outfit, room } = gateChoices(parsed, { greeting, roleplay: Boolean(roleplay), userMessages, scene: body?.scene, localTime, recent: greeting ? [] : [...(messages as { content: string }[]).slice(-3).map((m) => m.content), reply] });
     // One state per reply: Rin's own face/pose first, else a reaction to what the user said.
     const reaction = greeting ? null : deriveRinState(lastUser, reply);
     // Face priority: Rin's own choice > a clear reaction to his message > her current mood (never a blank reset).
-    const expression = parsed.expression ?? (reaction && reaction.expression !== "neutral" ? reaction.expression : moodFace(mood));
+    // If she didn't tag a face, read her own words: a flirty or dirty reply gets a teasing face and maybe a seduce pose.
+    const seductive = !greeting && (DIRTY.test(reply) || /seduc|kiss|naughty|bit(e|ing) (my|your) lip|closer to you/i.test(reply));
+    const expression = parsed.expression
+      ?? (seductive ? TEASING_FACES[Math.floor(Math.random() * TEASING_FACES.length)] : reaction && reaction.expression !== "neutral" ? reaction.expression : moodFace(mood));
     const pose = parsed.pose;
-    const reactionPose = pose ? undefined : reaction?.reactionPose ?? undefined;
+    const reactionPose = pose ? undefined : seductive ? `seduce-${1 + Math.floor(Math.random() * 3)}` : reaction?.reactionPose ?? undefined;
     const exchange = greeting ? `Rin (spoke first): ${reply.slice(0, 500)}` : `You: ${lastUser.slice(0, 350)}\nRin: ${reply.slice(0, 500)}`;
     const trace = [memory.trace, exchange].filter(Boolean).join("\n\n").slice(-10000);
     const lastUserMessage = [...messages].reverse().find((message: any) => message.role === "user");
     const history = [...memory.history, ...(lastUserMessage ? [{ role: "user" as const, content: lastUserMessage.content }] : []), { role: "assistant" as const, content: reply }].slice(-40);
     // After the reply is sent: update the story, mood and long-term memory in the background.
     after(async () => {
-      const mind = greeting ? undefined : await reflect({ story: memory.story, facts: memory.facts, mood, recent: history.slice(-6) });
+      const reflected = greeting ? undefined : await reflect({ story: memory.story, facts: memory.facts, mood, recent: history.slice(-6) });
+      // In roleplay only the story moves on; nothing imaginary becomes a fact about him or changes her real mood.
+      const mind = reflected && roleplay ? { ...reflected, facts: memory.facts, mood } : reflected;
       await persistMemory(verified.user.uid, token, memory.summary, trace, history, mind);
     });
 
-    return NextResponse.json({ text: reply, ...(outfit ? { outfit } : {}), ...(expression ? { expression } : {}), ...(pose ? { pose } : {}), ...(reactionPose ? { reactionPose } : {}), ...(room ? { room } : {}) });
+    return NextResponse.json({ text: reply, ...(outfit ? { outfit } : {}), ...(expression ? { expression } : {}), ...(pose ? { pose } : {}), ...(reactionPose ? { reactionPose } : {}), ...(room ? { room } : {}), ...(parsed.beats.length > 1 ? { beats: parsed.beats } : {}) });
   } catch (error) {
     console.error("[RIN CHAT ERROR]", error);
     return NextResponse.json({ error: "Rin's reply couldn't be completed. Please try again." }, { status: 500 });

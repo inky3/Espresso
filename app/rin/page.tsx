@@ -63,6 +63,14 @@ function RinPage() {
     } catch { /* storage unavailable: the scene just won't be remembered */ }
   }, [room, characterOutfit, characterExpression, manualOutfit, roomLocked]);
   // Latest manual picks, read when a reply arrives (the user may have changed them while Rin was thinking).
+  // Roleplay: a scene he sets up; sent with every message until he ends it.
+  const [roleplay, setRoleplay] = useState(() => { try { return window.localStorage.getItem("rin-roleplay") || ""; } catch { return ""; } });
+  const [sceneDraft, setSceneDraft] = useState<string | null>(null);
+  const roleplayRef = useRef(roleplay);
+  useEffect(() => {
+    roleplayRef.current = roleplay;
+    try { if (roleplay) window.localStorage.setItem("rin-roleplay", roleplay); else window.localStorage.removeItem("rin-roleplay"); } catch { /* not remembered */ }
+  }, [roleplay]);
   const manualRef = useRef({ expression: "", pose: null as PoseId | null, outfit: "" });
   useEffect(() => {
     manualRef.current = { expression: manualExpression, pose: manualPose, outfit: manualOutfit };
@@ -110,10 +118,56 @@ function RinPage() {
   }, []);
 
   // A strong pose is a moment: show it briefly, then relax back to the normal stance.
-  const strikePose = (next: PoseId) => {
+  const strikePose = (next: PoseId, holdMs = 4500) => {
     if (poseTimerRef.current) clearTimeout(poseTimerRef.current);
     setPose(next);
-    poseTimerRef.current = setTimeout(() => setPose(null), 4500);
+    poseTimerRef.current = setTimeout(() => setPose(null), holdMs);
+  };
+
+  // Typing effect: the reply appears word by word; each beat (sentence group) can bring its own face or pose.
+  const revealTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const revealingRef = useRef<{ index: number; text: string } | null>(null);
+  const finishReveal = () => {
+    revealTimersRef.current.forEach(clearTimeout);
+    revealTimersRef.current = [];
+    const pending = revealingRef.current;
+    revealingRef.current = null;
+    if (pending) setMessages((current) => current.map((m, i) => (i === pending.index ? { ...m, content: pending.text } : m)));
+  };
+  const deliver = (data: { text: string; outfit?: unknown; expression?: unknown; pose?: unknown; reactionPose?: unknown; room?: unknown; beats?: unknown }) => {
+    finishReveal();
+    applyRinChoices(data);
+    speak(data.text);
+    const beats = (Array.isArray(data.beats) && data.beats.length ? data.beats : [{ text: data.text }]) as { text: string; expression?: string; pose?: string }[];
+    let index = -1;
+    setMessages((current) => { index = current.length; return [...current, { role: "assistant", content: "" }]; });
+    revealingRef.current = { text: data.text, get index() { return index; } };
+    const words = beats.reduce((n, b) => n + b.text.split(/\s+/).filter(Boolean).length, 0);
+    const perWord = Math.min(70, Math.max(25, 5000 / Math.max(1, words)));
+    let shown = "";
+    let delay = 0;
+    const at = (ms: number, fn: () => void) => revealTimersRef.current.push(setTimeout(fn, ms));
+    beats.forEach((beat, i) => {
+      if (i > 0) {
+        delay += 300;
+        at(delay, () => {
+          const manual = manualRef.current;
+          if (beat.expression && !manual.expression) setCharacterExpression(beat.expression);
+          if (beat.pose && (POSE_IDS as readonly string[]).includes(beat.pose) && !manual.pose) strikePose(beat.pose as PoseId);
+          hop(0.45);
+        });
+      }
+      for (const piece of beat.text.split(/(\s+)/)) {
+        shown += piece;
+        if (!piece.trim()) continue;
+        delay += perWord + (/[.!?。！？]$/.test(piece) ? 180 : 0);
+        const snapshot = shown;
+        at(delay, () => {
+          setMessages((current) => current.map((m, j) => (j === index ? { ...m, content: snapshot.trimStart() } : m)));
+        });
+      }
+    });
+    at(delay + 50, finishReveal);
   };
 
   const greetedRef = useRef(false);
@@ -140,9 +194,13 @@ function RinPage() {
     if (chosenExpression && !manual.expression) setCharacterExpression(chosenExpression);
     // Rin's own pose always plays; automatic reaction poses at most once every 3 replies, so she doesn't fidget.
     repliesSincePoseRef.current += 1;
-    const wantedPose = typeof data.pose === "string" ? data.pose : repliesSincePoseRef.current >= 3 && typeof data.reactionPose === "string" ? data.reactionPose : null;
+    // Seduce reactions to her own flirty reply aren't rate-limited.
+    const reaction = typeof data.reactionPose === "string" ? data.reactionPose : null;
+    const wantedPose = typeof data.pose === "string" ? data.pose : reaction && (repliesSincePoseRef.current >= 3 || reaction.startsWith("seduce")) ? reaction : null;
     if (wantedPose && (POSE_IDS as readonly string[]).includes(wantedPose) && !manual.pose) {
-      strikePose(wantedPose as PoseId);
+      // Hold the pose while her reply is being typed out, not just a few seconds.
+      const text = typeof (data as { text?: unknown }).text === "string" ? (data as { text: string }).text : "";
+      strikePose(wantedPose as PoseId, Math.min(12_000, Math.max(4500, text.length * 50)));
       repliesSincePoseRef.current = 0;
     }
     if (typeof data.room === "string" && ROOMS.some((r) => r.id === data.room)) setRoom(data.room as RoomId);
@@ -169,15 +227,14 @@ function RinPage() {
         body: JSON.stringify({
           greeting: true,
           scene: currentScene(),
+          ...(roleplayRef.current ? { roleplay: roleplayRef.current } : {}),
           localTime: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
           weekday: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][now.getDay()],
         }),
       });
       const data = await response.json().catch(() => ({}));
       if (response.ok && typeof data.text === "string" && data.text.trim()) {
-        setMessages((existing) => [...existing, { role: "assistant", content: data.text }]);
-        applyRinChoices(data);
-        speak(data.text);
+        deliver(data);
       }
     } catch { /* A missed greeting must never block the conversation. */ }
     finally {
@@ -186,15 +243,23 @@ function RinPage() {
   };
 
   // Clears this conversation (she keeps what she knows about you) and lets her greet you again.
-  const startFresh = async () => {
-    if (!user || sending || !window.confirm("Start a fresh conversation? Rin keeps what she knows about you.")) return;
+  const resetConversation = async (nextRoleplay: string) => {
+    if (!user || sending) return;
     const token = await user.getIdToken();
     const response = await fetch("/api/rin/chat", { method: "DELETE", headers: { Authorization: "Bearer " + token } }).catch(() => null);
     if (!response?.ok) return;
+    finishReveal();
     setMessages([]);
+    roleplayRef.current = nextRoleplay;
+    setRoleplay(nextRoleplay);
+    setSceneDraft(null);
     greetedRef.current = false;
     await openSpace(user);
   };
+  const startFresh = () => { if (window.confirm("Start a fresh conversation? Rin keeps what she knows about you.")) void resetConversation(roleplay); };
+  // Starting or ending a scene clears the conversation, so the scene and real life don't mix.
+  const startRoleplay = () => { const text = (sceneDraft ?? "").trim(); if (text) void resetConversation(text); };
+  const endRoleplay = () => { if (window.confirm("End the roleplay? This clears the scene's conversation.")) void resetConversation(""); };
 
   const openSpaceRef = useRef(openSpace);
   useEffect(() => {
@@ -272,6 +337,7 @@ function RinPage() {
     setMessages(nextMessages);
     setSending(true);
     try {
+      finishReveal();
       const sentAt = Date.now();
       const token = await user.getIdToken();
       const response = await fetch("/api/rin/chat", {
@@ -279,6 +345,7 @@ function RinPage() {
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
         body: JSON.stringify({
           localTime: `${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`,
+          ...(roleplayRef.current ? { roleplay: roleplayRef.current } : {}),
           messages: nextMessages.slice(-20),
           scene: currentScene(),
         }),
@@ -288,10 +355,7 @@ function RinPage() {
       if (typeof data.text !== "string" || !data.text.trim()) throw new Error("Rin returned an empty response.");
       // A beat to "think" before answering, so instant replies don't snap.
       await new Promise((resolve) => setTimeout(resolve, Math.max(0, 900 - (Date.now() - sentAt))));
-      setMessages((current) => [...current, { role: "assistant", content: data.text }]);
-      // The reply already carries the one face/pose/outfit/room for this message (decided server-side).
-      applyRinChoices(data);
-      speak(data.text);
+      deliver(data);
     } catch (err) {
       setChatError(err instanceof Error ? err.message : "Message could not be sent.");
       setDraft((current) => current || text);
@@ -360,7 +424,7 @@ function RinPage() {
                   expression={sending && !manualExpression ? "thinking" : characterExpression}
                   speaking={speaking}
                   listening={Boolean(draft.trim()) && !sending && !speaking}
-                  pose={manualPose ?? (sending ? null : pose)}
+                  pose={manualPose ?? (sending ? "chin" : pose)}
                   hopSignal={hopSignal}
                   timeMode={timeMode}
                 />
@@ -437,8 +501,24 @@ function RinPage() {
                 <span className="font-mono text-[9px] uppercase tracking-[0.25em] text-zinc-400">Conversation <span className="ml-2 text-zinc-600 lg:hidden">{mobileChatOpen ? "Close" : "Open chat"}</span></span>
                 <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-[#c6a45b]" /><span className="text-zinc-500 lg:hidden">{mobileChatOpen ? "⌄" : "⌃"}</span></span>
               </button>
-              <button type="button" onClick={startFresh} disabled={sending} className={`${mobileChatOpen ? "block" : "hidden"} rounded-full border border-white/10 px-3 py-1.5 text-[10px] text-zinc-400 transition-colors hover:border-white/25 hover:text-white disabled:opacity-50 lg:block`}>Start fresh</button>
+              <div className={`${mobileChatOpen ? "flex" : "hidden"} gap-2 lg:flex`}>
+                {roleplay ? (
+                  <button type="button" onClick={endRoleplay} disabled={sending} title={roleplay} className="rounded-full border px-3 py-1.5 text-[10px] transition-colors disabled:opacity-50 border-[#c6a45b]/40 text-[#d5bd88] hover:border-[#c6a45b]">Roleplay · End</button>
+                ) : (
+                  <button type="button" onClick={() => setSceneDraft((d) => (d === null ? "" : null))} disabled={sending} className="rounded-full border px-3 py-1.5 text-[10px] transition-colors disabled:opacity-50 border-white/10 text-zinc-400 hover:border-white/25 hover:text-white">Roleplay</button>
+                )}
+                <button type="button" onClick={startFresh} disabled={sending} className="rounded-full border px-3 py-1.5 text-[10px] transition-colors disabled:opacity-50 border-white/10 text-zinc-400 hover:border-white/25 hover:text-white">Start fresh</button>
               </div>
+              </div>
+              {sceneDraft !== null && (
+                <div className={`${mobileChatOpen ? "flex" : "hidden"} mt-3 flex-col gap-2 lg:flex`}>
+                  <textarea value={sceneDraft} onChange={(e) => setSceneDraft(e.target.value)} rows={4} maxLength={1500} placeholder="Set the scene: where you are, who you both are, what's happening. e.g. We're on a beach holiday in Phuket at sunset, you're my girlfriend and we just checked into the hotel." className="w-full resize-none rounded-xl border border-white/10 bg-black/30 p-3 text-sm text-zinc-200 outline-none placeholder:text-zinc-600 focus:border-[#c6a45b]/40" />
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => setSceneDraft(null)} className="rounded-full border px-3 py-1.5 text-[10px] transition-colors disabled:opacity-50 border-white/10 text-zinc-400 hover:text-white">Cancel</button>
+                    <button type="button" onClick={startRoleplay} disabled={sending || !sceneDraft.trim()} className="rounded-full border px-3 py-1.5 text-[10px] transition-colors disabled:opacity-50 border-[#c6a45b]/40 bg-[#c6a45b]/10 text-[#d5bd88] hover:border-[#c6a45b]">Start scene</button>
+                  </div>
+                </div>
+              )}
               <div className={`${mobileChatOpen ? "flex" : "hidden"} my-5 min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1 lg:flex`} aria-live="polite">
                 {messages.length === 0 ? (
                   <div className="flex h-full min-h-[180px] flex-col items-center justify-center text-center">
