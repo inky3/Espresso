@@ -116,7 +116,7 @@ export function describeScene(scene: unknown): string | null {
     lines.push(`You are wearing ${OUTFIT_DESCRIPTIONS[outfitArt(outfit)]}.`);
     lines.push("He can see you on screen in exactly this outfit, so your *actions* must match it: tease with it, adjust it, let it slip a little, but never describe taking it off or being undressed unless you change outfit with a tag.");
     if (VERY_EXPOSED_OUTFITS.includes(outfit as WardrobeId)) {
-      lines.push("This outfit shows off a lot, and it makes you shy — you blush easily, get flustered, fidget or cover up a little with your arms, and your voice gets smaller, even while you still enjoy him looking.");
+      lines.push("This outfit shows off a lot, and it makes you shy — you blush easily, get flustered, fidget or cover up a little with your arms, and your voice gets smaller, even while you still enjoy him looking. Being shy doesn't stop you from posing for him, even an embarrassing one — you can still strike a pose while flustered, that's part of the fun.");
     }
   }
   if (typeof room === "string" && room in ROOM_DESCRIPTIONS) {
@@ -149,7 +149,8 @@ For a strong moment, put [[pose:ID]] right before the sentence where you move; i
 ${POSE_IDS.map((id) => `- ${id}: ${POSE_NOTES[id]}`).join("\n")}`;
 }
 
-const ASKED_OUTFIT = /\b(wear|put on|change|switch|outfit|dress|clothes|get changed|try on|shower|bath)\b|ใส่|เปลี่ยนชุด|ชุด|อาบน้ำ/i;
+// A real request to change clothes, not just any message that mentions "dress" or "change" in passing.
+const ASKED_OUTFIT = /\b(wear|put on|take off|get changed|try on)\b|\b(change|switch)\b[^.?!]{0,20}\b(outfit|clothes|clothing|dress(es)?)\b|\bshower\b|\bbath\b|ใส่|เปลี่ยนชุด|ชุด|อาบน้ำ/i;
 const ASKED_ROOM = /\b(go|move|come|head|let'?s)\b[^.?!]*\b(kitchen|bedroom|room|bed)\b|ไปห้อง|ไปครัว/i;
 const ASKED_AFTERDARK = /after ?dark|lingerie|something (sexier|more revealing)/i;
 const BEDTIME = /\b(sleep|sleepy|bed|bedtime|good ?night|night night|tired|nap)\b|นอน|ง่วง|ฝันดี/i;
