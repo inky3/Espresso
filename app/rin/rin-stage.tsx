@@ -34,6 +34,7 @@ const AVAILABLE_FACES: Record<OutfitArt, FaceArt[]> = {
   pajamas: ["neutral", "happy", "happy-2", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   santa: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   giftwrap: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
+  reindeer: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
 };
 
 /** Strong-moment poses that exist for each outfit: /rin/sprite/<outfit>-pose-<pose>.webp */
@@ -54,6 +55,7 @@ const AVAILABLE_POSES: Record<OutfitArt, PoseId[]> = {
   towel: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   santa: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   giftwrap: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
+  reindeer: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
 };
 
 /** Changing clothes: frames played when she takes this outfit off, and when she puts it on. */
@@ -67,6 +69,7 @@ const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>>
   afterdark: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
   santa: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
   giftwrap: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
+  reindeer: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
 };
 const CHANGE_FRAME_MS = 750;
 
@@ -94,6 +97,7 @@ export const SUPPORTED_OUTFITS = [
   { id: "pajamasopen", label: "Pajamas · unbuttoned" },
   { id: "santa", label: "Christmas (cozy knit)" },
   { id: "giftwrap", label: "Christmas (gift wrap)" },
+  { id: "reindeer", label: "Christmas (reindeer)" },
 ] as const;
 
 /** Expressions that have artwork (casual outfit). */
