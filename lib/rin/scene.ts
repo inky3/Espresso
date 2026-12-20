@@ -4,7 +4,7 @@
  * replies match what the user actually sees.
  */
 
-export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "afterdarkoff" | "pajamas" | "pajamasopen" | "towel" | "apron" | "maid" | "bartender" | "shower";
+export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "afterdarkoff" | "pajamas" | "pajamasopen" | "towel" | "apron" | "maid" | "bartender" | "shower" | "santa";
 export const ROOMS = [
   { id: "kitchen", label: "Kitchen" },
   { id: "bedroom", label: "Bedroom" },
@@ -20,7 +20,9 @@ export function outfitArt(outfit: string): OutfitArt {
   if (outfit === "pajamasopen" || outfit === "towel" || outfit === "apron" || outfit === "maid" || outfit === "bartender" || outfit === "shower") return outfit;
   if (outfit === "afterdark" || outfit === "afterdarkoff") return outfit;
   if (outfit === "casualloose" || outfit === "casualoff") return outfit;
-  return "casual";
+  if (outfit === "santa") return "santa";
+  // December: her everyday look is the Christmas sweater dress instead of the usual casual one.
+  return new Date().getMonth() === 11 ? "santa" : "casual";
 }
 
 const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
@@ -38,6 +40,7 @@ const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
   shower: "a tiny black string bikini, soaking wet under the warm shower, wet hair, barefoot",
   towel: "only a white fluffy bath towel wrapped and tucked at your chest, hair still damp from the shower, barefoot",
   pajamasopen: "your white satin pajama shirt with the top buttons undone, slipping off one shoulder, and the matching shorts, nothing underneath, barefoot",
+  santa: "a cream cable-knit off-shoulder sweater with a red ribbon bow at the chest, a red plaid pleated mini skirt with white pom-pom trim, red and white striped thigh-high socks, brown lace-up ankle boots, and a red santa hat/headband with white fur trim",
 };
 
 const ROOM_DESCRIPTIONS: Record<RoomId, string> = {
@@ -51,7 +54,7 @@ export function isNightAt(date = new Date()) {
 }
 
 /** Outfits Rin can choose for herself (catalogue IDs that have artwork). */
-export const WARDROBE = ["casual", "casualloose", "casualoff", "apron", "towel", "shower", "bartender", "maid", "afterdark", "afterdarkoff", "pajamas", "pajamasopen"] as const;
+export const WARDROBE = ["casual", "casualloose", "casualoff", "apron", "towel", "shower", "bartender", "maid", "afterdark", "afterdarkoff", "pajamas", "pajamasopen", "santa"] as const;
 export type WardrobeId = (typeof WARDROBE)[number];
 
 /** Faces Rin can ask for. The stage maps them to the closest existing art. */
@@ -92,6 +95,7 @@ const WARDROBE_NOTES: Record<WardrobeId, string> = {
   afterdarkoff: `${OUTFIT_DESCRIPTIONS.afterdarkoff} (next step after After Dark, only when things are already dirty)`,
   pajamas: `${OUTFIT_DESCRIPTIONS.pajamas} (sleepwear: only at bedtime, late at night or when you or he are heading to bed)`,
   pajamasopen: `${OUTFIT_DESCRIPTIONS.pajamasopen} (next step after pajamas, only in a flirty or dirty moment in bed)`,
+  santa: `${OUTFIT_DESCRIPTIONS.santa} (your everyday December outfit, instead of your usual sweater and skirt)`,
 };
 
 /** Builds the scene note for Rin's system prompt. Unknown values are ignored. */
@@ -175,6 +179,7 @@ export function gateChoices(
     // Putting the sweater back on is always fine; otherwise everyday outfits only change when he asks.
     else if (!asked && outfit === "casual" && (current === "casualloose" || current === "casualoff")) { /* keep */ }
     else if (!asked && outfit === "casual") outfit = undefined;
+    else if (!asked && outfit === "santa") outfit = undefined;
     else if (outfit === "apron") {
       // Only when cooking or food comes up, unless he asked.
       if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /cook|bake|baking|kitchen|dinner|lunch|breakfast|food|ทำอาหาร|ทำกับข้าว/i.test(m))) outfit = undefined;
