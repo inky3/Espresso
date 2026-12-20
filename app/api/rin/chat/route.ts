@@ -1,5 +1,5 @@
 import { NextResponse, after } from "next/server";
-import { describeScene, DIRTY, gateChoices, inferOutfit, limitActions, parseDirectives } from "@/lib/rin/scene";
+import { describeScene, DIRTY, gateChoices, inferOutfit, limitActions, parseDirectives, WARDROBE, type WardrobeId } from "@/lib/rin/scene";
 import { deriveRinState } from "@/lib/rin/character-state";
 import { applyBodyEvents, applyFactOps, CALM, decayMood, driftNeeds, markShower, showeredNow, mindSection, moodFace, parseReflection, reflectionPrompt, RIN_PERSONA, START_NEEDS, stepMood, type Fact, type Mood, type Needs, type Rating } from "@/lib/rin/mind";
 import { FIREBASE_PROJECT_ID } from "@/lib/firebase-config";
@@ -267,8 +267,14 @@ Mention it naturally only when it is relevant, for example if the user asks what
     const gateCtx = { greeting, roleplay: Boolean(roleplay), userMessages, scene: body?.scene, localTime, described: Boolean(described), showered: showeredNow(needs, localDate, hour), recent: greeting ? [] : [...(messages as { content: string }[]).slice(-10).map((m) => m.content), reply] };
     const { outfit, room } = gateChoices(parsed, gateCtx);
     // What she'd actually be wearing right now if he hadn't locked her outfit -- shown as a hint, never applied while locked.
+    // Only recomputed when something actually proposes a change this turn; otherwise she's still wearing
+    // whatever the client last confirmed as the real baseline (echoed back so "Auto" never goes stale).
     const sceneObj = (body?.scene && typeof body.scene === "object" ? body.scene : {}) as Record<string, unknown>;
-    const { outfit: suggestedOutfit } = gateChoices(parsed, { ...gateCtx, scene: { ...sceneObj, outfitLocked: false } });
+    let suggestedOutfit: WardrobeId | undefined = parsed.outfit ? gateChoices(parsed, { ...gateCtx, scene: { ...sceneObj, outfitLocked: false } }).outfit : undefined;
+    if (!suggestedOutfit) {
+      const knownAuto = typeof sceneObj.autoOutfit === "string" ? sceneObj.autoOutfit : undefined;
+      if (knownAuto && (WARDROBE as readonly string[]).includes(knownAuto)) suggestedOutfit = knownAuto as WardrobeId;
+    }
     // One state per reply: Rin's own face/pose first, else a reaction to what the user said.
     const reaction = greeting ? null : deriveRinState(lastUser, reply);
     // Face priority: Rin's own choice > a clear reaction to his message > her current mood (never a blank reset).

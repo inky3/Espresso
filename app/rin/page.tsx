@@ -188,6 +188,9 @@ function RinPage() {
     roomLocked,
     time: timeMode === "auto" ? (isNightAt() ? "night" : "day") : timeMode,
     outfitLocked: Boolean(manualOutfit),
+    // What she's really supposed to be wearing, regardless of what's displayed: while unlocked this is just
+    // the displayed outfit; while locked it's the last confirmed baseline, so "Auto" always has somewhere real to snap to.
+    autoOutfit: manualOutfit ? (suggestedOutfit || characterOutfit) : characterOutfit,
   });
 
   // Applies what Rin chose for herself (outfit, face, pose). Returns the chosen face, if any.
