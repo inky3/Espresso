@@ -511,11 +511,16 @@ function RinPage() {
                 />
                 <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(10,9,9,0.34)_0%,transparent_34%,transparent_76%,rgba(10,9,9,0.18)_100%),linear-gradient(0deg,rgba(8,8,9,0.78)_0%,transparent_38%,rgba(8,8,9,0.08)_100%)]" />
               </div>
-              <div className="pointer-events-none absolute right-4 top-4 z-10 rounded-full border border-white/10 bg-black/60 px-3 py-1 text-[10px] text-zinc-300 backdrop-blur-sm">
-                Wearing: {SUPPORTED_OUTFITS.find((o) => o.id === characterOutfit)?.label ?? characterOutfit}
-                {suggestedOutfit && suggestedOutfit !== characterOutfit && (
-                  <> · should be {SUPPORTED_OUTFITS.find((o) => o.id === suggestedOutfit)?.label ?? suggestedOutfit}</>
-                )}
+              <div className="pointer-events-none absolute right-4 top-4 z-10 flex flex-col items-end gap-1.5">
+                <div className="rounded-full border border-white/10 bg-black/60 px-3 py-1 text-[10px] text-zinc-300 backdrop-blur-sm">
+                  Wearing: {SUPPORTED_OUTFITS.find((o) => o.id === characterOutfit)?.label ?? characterOutfit}
+                  {suggestedOutfit && suggestedOutfit !== characterOutfit && (
+                    <> · should be {SUPPORTED_OUTFITS.find((o) => o.id === suggestedOutfit)?.label ?? suggestedOutfit}</>
+                  )}
+                </div>
+                <div className="rounded-full border border-white/10 bg-black/60 px-3 py-1 text-[10px] text-zinc-300 backdrop-blur-sm">
+                  Feeling: {SUPPORTED_EXPRESSIONS.find((e) => e.id === characterExpression)?.label ?? characterExpression}
+                </div>
               </div>
               <div className="relative z-10 flex flex-col gap-3 px-5 pt-5 sm:flex-row sm:items-start sm:justify-between sm:px-7 sm:pt-7">
                 <div>
