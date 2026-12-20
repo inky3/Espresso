@@ -456,12 +456,12 @@ function RinPage() {
                   Should be wearing: {SUPPORTED_OUTFITS.find((o) => o.id === suggestedOutfit)?.label ?? suggestedOutfit}
                 </div>
               )}
-              <div className="relative z-10 flex items-start justify-between px-5 pt-5 sm:px-7 sm:pt-7">
+              <div className="relative z-10 flex flex-col gap-3 px-5 pt-5 sm:flex-row sm:items-start sm:justify-between sm:px-7 sm:pt-7">
                 <div>
                   <p className="font-mono text-[9px] uppercase tracking-[0.28em] text-zinc-500">Your companion</p>
                   <h1 className="mt-1 text-2xl font-light tracking-tight sm:text-3xl">Rin</h1>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <label htmlFor="rin-expression" className="sr-only">Character expression</label>
                   <select id="rin-expression" value={manualPose ? `pose:${manualPose}` : manualExpression} onChange={(event) => {
                     const value = event.target.value;
