@@ -60,6 +60,7 @@ function RinPage() {
   const [manualOutfit, setManualOutfit] = useState(() => savedScene().manualOutfit ?? "");
   // What she'd actually be wearing right now, context-wise -- shown as a hint even while locked.
   const [suggestedOutfit, setSuggestedOutfit] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [timeMode, setTimeMode] = useState<TimeMode>("auto");
   const [room, setRoom] = useState<RoomId>(() => savedScene().room ?? "kitchen");
@@ -431,8 +432,67 @@ function RinPage() {
               <p className="font-mono text-[9px] uppercase tracking-[0.32em] text-[#c6a45b] sm:text-[10px]">Espresso <span className="px-1 text-zinc-700">/</span> Private Space</p>
               <p className="mt-1 text-xs text-zinc-500">A quieter corner, just for you.</p>
             </div>
-            <div className="flex gap-2">
+            <div className="relative flex items-center gap-2">
+            <button onClick={() => setMenuOpen((open) => !open)} aria-label="Scene controls" className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-zinc-400 transition-colors hover:border-white/25 hover:text-white">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+            </button>
             <button onClick={lock} disabled={locking} className="rounded-full border border-white/10 px-4 py-2 text-[11px] text-zinc-400 transition-colors hover:border-white/25 hover:text-white disabled:opacity-50">{locking ? "Locking…" : "Lock space"}</button>
+            {menuOpen && (
+              <div className="absolute right-0 top-11 z-30 flex w-64 flex-col gap-2 rounded-2xl border border-white/10 bg-[#15151a] p-3 shadow-xl">
+                <label htmlFor="rin-expression" className="sr-only">Character expression</label>
+                <select id="rin-expression" value={manualPose ? `pose:${manualPose}` : manualExpression} onChange={(event) => {
+                  const value = event.target.value;
+                  if (value.startsWith("pose:")) {
+                    setManualPose(value.slice(5) as PoseId);
+                    hop(0.7);
+                    return;
+                  }
+                  setManualPose(null);
+                  setManualExpression(value);
+                  // Applied locally: the state API only knows the original ten expressions.
+                  setCharacterExpression(value || "neutral");
+                  hop(0.7);
+                }} className="w-full rounded-full border border-white/10 bg-[#111115] px-3 py-1.5 text-[11px] text-zinc-400 outline-none">
+                  <option value="">Auto expression</option>
+                  {SUPPORTED_EXPRESSIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+                  <optgroup label="Poses">
+                    {SUPPORTED_POSES.map((option) => <option key={option.id} value={`pose:${option.id}`}>{option.label}</option>)}
+                  </optgroup>
+                </select>
+                <label htmlFor="rin-outfit" className="sr-only">Character outfit</label>
+                <select id="rin-outfit" value={manualOutfit} onChange={(event) => {
+                  const value = event.target.value;
+                  setManualOutfit(value);
+                  if (value) { setCharacterOutfit(value); hop(0.7); }
+                  // Switching back to Auto snaps her straight to what she's supposed to be wearing right now.
+                  else if (suggestedOutfit) { setCharacterOutfit(suggestedOutfit); hop(0.7); }
+                }} className="w-full rounded-full border border-white/10 bg-[#111115] px-3 py-1.5 text-[11px] text-zinc-400 outline-none">
+                  <option value="">Auto outfit</option>
+                  {SUPPORTED_OUTFITS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+                </select>
+                <label htmlFor="rin-room" className="sr-only">Room</label>
+                <select
+                  id="rin-room"
+                  value={roomLocked ? room : "auto"}
+                  onChange={(event) => {
+                    if (event.target.value === "auto") return setRoomLocked(false);
+                    setRoom(event.target.value as RoomId);
+                    setRoomLocked(true);
+                  }}
+                  className="w-full rounded-full border border-white/10 bg-[#111115] px-3 py-1.5 text-[11px] text-zinc-400 outline-none"
+                >
+                  <option value="auto">Auto room</option>
+                  {ROOMS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+                </select>
+                <label htmlFor="rin-time" className="sr-only">Time of day</label>
+                <select id="rin-time" value={timeMode} onChange={(event) => setTimeMode(event.target.value as TimeMode)} className="w-full rounded-full border border-white/10 bg-[#111115] px-3 py-1.5 text-[11px] text-zinc-400 outline-none">
+                  <option value="auto">Auto time</option>
+                  <option value="day">Day</option>
+                  <option value="night">Night</option>
+                </select>
+                <span className="mt-1 self-start rounded-full border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.15em] text-emerald-300/80">Private</span>
+              </div>
+            )}
             </div>
           </header>
 
@@ -451,69 +511,16 @@ function RinPage() {
                 />
                 <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(10,9,9,0.34)_0%,transparent_34%,transparent_76%,rgba(10,9,9,0.18)_100%),linear-gradient(0deg,rgba(8,8,9,0.78)_0%,transparent_38%,rgba(8,8,9,0.08)_100%)]" />
               </div>
-              {suggestedOutfit && suggestedOutfit !== characterOutfit && (
-                <div className="pointer-events-none absolute right-4 top-4 z-10 rounded-full border border-white/10 bg-black/60 px-3 py-1 text-[10px] text-zinc-300 backdrop-blur-sm">
-                  Should be wearing: {SUPPORTED_OUTFITS.find((o) => o.id === suggestedOutfit)?.label ?? suggestedOutfit}
-                </div>
-              )}
+              <div className="pointer-events-none absolute right-4 top-4 z-10 rounded-full border border-white/10 bg-black/60 px-3 py-1 text-[10px] text-zinc-300 backdrop-blur-sm">
+                Wearing: {SUPPORTED_OUTFITS.find((o) => o.id === characterOutfit)?.label ?? characterOutfit}
+                {suggestedOutfit && suggestedOutfit !== characterOutfit && (
+                  <> · should be {SUPPORTED_OUTFITS.find((o) => o.id === suggestedOutfit)?.label ?? suggestedOutfit}</>
+                )}
+              </div>
               <div className="relative z-10 flex flex-col gap-3 px-5 pt-5 sm:flex-row sm:items-start sm:justify-between sm:px-7 sm:pt-7">
                 <div>
                   <p className="font-mono text-[9px] uppercase tracking-[0.28em] text-zinc-500">Your companion</p>
                   <h1 className="mt-1 text-2xl font-light tracking-tight sm:text-3xl">Rin</h1>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label htmlFor="rin-expression" className="sr-only">Character expression</label>
-                  <select id="rin-expression" value={manualPose ? `pose:${manualPose}` : manualExpression} onChange={(event) => {
-                    const value = event.target.value;
-                    if (value.startsWith("pose:")) {
-                      setManualPose(value.slice(5) as PoseId);
-                      hop(0.7);
-                      return;
-                    }
-                    setManualPose(null);
-                    setManualExpression(value);
-                    // Applied locally: the state API only knows the original ten expressions.
-                    setCharacterExpression(value || "neutral");
-                    hop(0.7);
-                  }} className="max-w-[118px] rounded-full border border-white/10 bg-[#111115] px-2 py-1.5 text-[10px] text-zinc-400 outline-none">
-                    <option value="">Auto expression</option>
-                    {SUPPORTED_EXPRESSIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                    <optgroup label="Poses">
-                      {SUPPORTED_POSES.map((option) => <option key={option.id} value={`pose:${option.id}`}>{option.label}</option>)}
-                    </optgroup>
-                  </select>
-                  <label htmlFor="rin-outfit" className="sr-only">Character outfit</label>
-                  <select id="rin-outfit" value={manualOutfit} onChange={(event) => {
-                    const value = event.target.value;
-                    setManualOutfit(value);
-                    if (value) { setCharacterOutfit(value); hop(0.7); }
-                    // Switching back to Auto snaps her straight to what she's supposed to be wearing right now.
-                    else if (suggestedOutfit) { setCharacterOutfit(suggestedOutfit); hop(0.7); }
-                  }} className="max-w-[125px] rounded-full border border-white/10 bg-[#111115] px-2 py-1.5 text-[10px] text-zinc-400 outline-none">
-                    <option value="">Auto outfit</option>
-                    {SUPPORTED_OUTFITS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                  </select>
-                  <label htmlFor="rin-room" className="sr-only">Room</label>
-                  <select
-                    id="rin-room"
-                    value={roomLocked ? room : "auto"}
-                    onChange={(event) => {
-                      if (event.target.value === "auto") return setRoomLocked(false);
-                      setRoom(event.target.value as RoomId);
-                      setRoomLocked(true);
-                    }}
-                    className="max-w-[104px] rounded-full border border-white/10 bg-[#111115] px-2 py-1.5 text-[10px] text-zinc-400 outline-none"
-                  >
-                    <option value="auto">Auto room</option>
-                    {ROOMS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                  </select>
-                  <label htmlFor="rin-time" className="sr-only">Time of day</label>
-                  <select id="rin-time" value={timeMode} onChange={(event) => setTimeMode(event.target.value as TimeMode)} className="max-w-[96px] rounded-full border border-white/10 bg-[#111115] px-2 py-1.5 text-[10px] text-zinc-400 outline-none">
-                    <option value="auto">Auto time</option>
-                    <option value="day">Day</option>
-                    <option value="night">Night</option>
-                  </select>
-                  <span className="hidden rounded-full border border-emerald-400/20 sm:inline-block bg-emerald-400/[0.06] px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.15em] text-emerald-300/80">Private</span>
                 </div>
               </div>
               <div className="relative z-10 mt-auto bg-gradient-to-t from-[#0b0c0f] via-[#0b0c0f]/90 to-transparent px-5 pb-5 pt-24 sm:px-7 sm:pb-7">
