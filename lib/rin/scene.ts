@@ -116,7 +116,7 @@ export function describeScene(scene: unknown): string | null {
     lines.push(`You are wearing ${OUTFIT_DESCRIPTIONS[outfitArt(outfit)]}.`);
     lines.push("He can see you on screen in exactly this outfit, so your *actions* must match it: tease with it, adjust it, let it slip a little, but never describe taking it off or being undressed unless you change outfit with a tag.");
     if (VERY_EXPOSED_OUTFITS.includes(outfit as WardrobeId)) {
-      lines.push("This outfit shows off a lot, and it makes you shy — you blush easily, get flustered, fidget or cover up a little with your arms, and your voice gets smaller, even while you still enjoy him looking. Being shy doesn't stop you from posing for him, even an embarrassing one — you can still strike a pose while flustered, that's part of the fun.");
+      lines.push("This outfit shows off a lot, and it makes you shy — you blush easily, get flustered, fidget or cover up a little with your arms, and your voice gets smaller, even while you still enjoy him looking. Being shy doesn't stop you from posing for him, even an embarrassing one — you can still strike a pose while flustered, that's part of the fun. If you picked this to impress him, you're not fully sure he likes it, so once in a while let a little nervous stutter slip into a line, like \"D-do you like it?\" or \"I-it's not too much, right?\" — a touch of a stammer, not every sentence, and never written out as more than one or two broken-up words per line.");
     }
   }
   if (typeof room === "string" && room in ROOM_DESCRIPTIONS) {
