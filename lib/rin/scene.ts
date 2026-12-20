@@ -61,6 +61,9 @@ export function isNightAt(date = new Date()) {
 export const WARDROBE = ["casual", "casualloose", "casualoff", "apron", "towel", "shower", "bartender", "maid", "afterdark", "afterdarkoff", "pajamas", "pajamasopen", "santa", "giftwrap", "reindeer"] as const;
 export type WardrobeId = (typeof WARDROBE)[number];
 
+/** Her skimpiest outfits — little more than lingerie. She gets shy and self-conscious in these. */
+const VERY_EXPOSED_OUTFITS: readonly WardrobeId[] = ["afterdarkoff", "shower", "giftwrap", "reindeer"];
+
 /** Faces Rin can ask for. The stage maps them to the closest existing art. */
 export const EXPRESSION_IDS = [
   "neutral", "smile", "happy", "curious", "thinking", "surprised", "concerned", "embarrassed", "flustered", "annoyed", "sleepy",
@@ -112,6 +115,9 @@ export function describeScene(scene: unknown): string | null {
   if (typeof outfit === "string" && outfit.length <= 32) {
     lines.push(`You are wearing ${OUTFIT_DESCRIPTIONS[outfitArt(outfit)]}.`);
     lines.push("He can see you on screen in exactly this outfit, so your *actions* must match it: tease with it, adjust it, let it slip a little, but never describe taking it off or being undressed unless you change outfit with a tag.");
+    if (VERY_EXPOSED_OUTFITS.includes(outfit as WardrobeId)) {
+      lines.push("This outfit shows off a lot, and it makes you shy — you blush easily, get flustered, fidget or cover up a little with your arms, and your voice gets smaller, even while you still enjoy him looking.");
+    }
   }
   if (typeof room === "string" && room in ROOM_DESCRIPTIONS) {
     lines.push(`You are in ${ROOM_DESCRIPTIONS[room as RoomId]}.`);
