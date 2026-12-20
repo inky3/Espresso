@@ -219,8 +219,8 @@ export function applyBodyEvents(n: Needs, events: unknown): Needs {
     if (e === "showered") next.fresh = 100;
     if (e === "slept") next.energy = 95;
     if (e === "drank") next.tipsy += 25;
-    if (e === "flirted") next.desire += 15;
-    if (e === "intimate") { next.desire += 25; next.energy -= 10; }
+    if (e === "flirted") next.desire += 6;
+    if (e === "intimate") { next.desire += 12; next.energy -= 10; }
     if (e === "exercised") { next.energy -= 15; next.fresh -= 30; next.hunger += 15; }
   }
   return { ...next, energy: clamp(next.energy), hunger: clamp(next.hunger), fresh: clamp(next.fresh), desire: clamp(next.desire), tipsy: clamp(next.tipsy) };

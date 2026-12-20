@@ -264,7 +264,11 @@ Mention it naturally only when it is relevant, for example if the user asks what
     // She sometimes describes changing clothes but forgets the tag; her words (or his, describing her) still count.
     const described = !parsed.outfit && !greeting ? inferOutfit(reply, lastUser) : undefined;
     if (described) parsed.outfit = described;
-    const { outfit, room } = gateChoices(parsed, { greeting, roleplay: Boolean(roleplay), userMessages, scene: body?.scene, localTime, described: Boolean(described), showered: showeredNow(needs, localDate, hour), recent: greeting ? [] : [...(messages as { content: string }[]).slice(-10).map((m) => m.content), reply] });
+    const gateCtx = { greeting, roleplay: Boolean(roleplay), userMessages, scene: body?.scene, localTime, described: Boolean(described), showered: showeredNow(needs, localDate, hour), recent: greeting ? [] : [...(messages as { content: string }[]).slice(-10).map((m) => m.content), reply] };
+    const { outfit, room } = gateChoices(parsed, gateCtx);
+    // What she'd actually be wearing right now if he hadn't locked her outfit -- shown as a hint, never applied while locked.
+    const sceneObj = (body?.scene && typeof body.scene === "object" ? body.scene : {}) as Record<string, unknown>;
+    const { outfit: suggestedOutfit } = gateChoices(parsed, { ...gateCtx, scene: { ...sceneObj, outfitLocked: false } });
     // One state per reply: Rin's own face/pose first, else a reaction to what the user said.
     const reaction = greeting ? null : deriveRinState(lastUser, reply);
     // Face priority: Rin's own choice > a clear reaction to his message > her current mood (never a blank reset).
@@ -289,7 +293,7 @@ Mention it naturally only when it is relevant, for example if the user asks what
       await persistMemory(verified.user.uid, token, memory.summary, trace, history, mind, { needs: nextNeeds });
     });
 
-    return NextResponse.json({ text: reply, needs, ...(outfit ? { outfit } : {}), ...(expression ? { expression } : {}), ...(pose ? { pose } : {}), ...(reactionPose ? { reactionPose } : {}), ...(room ? { room } : {}), ...(parsed.beats.length > 1 ? { beats: parsed.beats } : {}) });
+    return NextResponse.json({ text: reply, needs, ...(outfit ? { outfit } : {}), ...(suggestedOutfit ? { suggestedOutfit } : {}), ...(expression ? { expression } : {}), ...(pose ? { pose } : {}), ...(reactionPose ? { reactionPose } : {}), ...(room ? { room } : {}), ...(parsed.beats.length > 1 ? { beats: parsed.beats } : {}) });
   } catch (error) {
     console.error("[RIN CHAT ERROR]", error);
     return NextResponse.json({ error: "Rin's reply couldn't be completed. Please try again." }, { status: 500 });

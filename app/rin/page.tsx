@@ -58,6 +58,8 @@ function RinPage() {
   const [manualPose, setManualPose] = useState<PoseId | null>(null);
   const [characterOutfit, setCharacterOutfit] = useState(() => savedScene().outfit ?? "casual");
   const [manualOutfit, setManualOutfit] = useState(() => savedScene().manualOutfit ?? "");
+  // What she'd actually be wearing right now, context-wise -- shown as a hint even while locked.
+  const [suggestedOutfit, setSuggestedOutfit] = useState("");
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [timeMode, setTimeMode] = useState<TimeMode>("auto");
   const [room, setRoom] = useState<RoomId>(() => savedScene().room ?? "kitchen");
@@ -189,10 +191,11 @@ function RinPage() {
 
   // Applies what Rin chose for herself (outfit, face, pose). Returns the chosen face, if any.
   const repliesSincePoseRef = useRef(3);
-  const applyRinChoices = (data: { outfit?: unknown; expression?: unknown; pose?: unknown; reactionPose?: unknown; room?: unknown }) => {
+  const applyRinChoices = (data: { outfit?: unknown; suggestedOutfit?: unknown; expression?: unknown; pose?: unknown; reactionPose?: unknown; room?: unknown }) => {
     const chosenOutfit = typeof data.outfit === "string" ? data.outfit : null;
     const chosenExpression = typeof data.expression === "string" ? data.expression : null;
     const manual = manualRef.current;
+    if (typeof data.suggestedOutfit === "string") setSuggestedOutfit(data.suggestedOutfit);
     // The server only sends an outfit while one is locked if the user asked Rin to change; that ask becomes the new lock.
     if (chosenOutfit) {
       setCharacterOutfit(chosenOutfit);
@@ -448,6 +451,11 @@ function RinPage() {
                 />
                 <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(10,9,9,0.34)_0%,transparent_34%,transparent_76%,rgba(10,9,9,0.18)_100%),linear-gradient(0deg,rgba(8,8,9,0.78)_0%,transparent_38%,rgba(8,8,9,0.08)_100%)]" />
               </div>
+              {suggestedOutfit && suggestedOutfit !== characterOutfit && (
+                <div className="pointer-events-none absolute right-4 top-4 z-10 rounded-full border border-white/10 bg-black/60 px-3 py-1 text-[10px] text-zinc-300 backdrop-blur-sm">
+                  Should be wearing: {SUPPORTED_OUTFITS.find((o) => o.id === suggestedOutfit)?.label ?? suggestedOutfit}
+                </div>
+              )}
               <div className="relative z-10 flex items-start justify-between px-5 pt-5 sm:px-7 sm:pt-7">
                 <div>
                   <p className="font-mono text-[9px] uppercase tracking-[0.28em] text-zinc-500">Your companion</p>
@@ -478,8 +486,9 @@ function RinPage() {
                   <select id="rin-outfit" value={manualOutfit} onChange={(event) => {
                     const value = event.target.value;
                     setManualOutfit(value);
-                    // "Auto" only unlocks: she keeps what she is wearing until she has a reason to change.
                     if (value) { setCharacterOutfit(value); hop(0.7); }
+                    // Switching back to Auto snaps her straight to what she's supposed to be wearing right now.
+                    else if (suggestedOutfit) { setCharacterOutfit(suggestedOutfit); hop(0.7); }
                   }} className="max-w-[125px] rounded-full border border-white/10 bg-[#111115] px-2 py-1.5 text-[10px] text-zinc-400 outline-none">
                     <option value="">Auto outfit</option>
                     {SUPPORTED_OUTFITS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
