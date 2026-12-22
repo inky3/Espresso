@@ -1,5 +1,5 @@
 import { NextResponse, after } from "next/server";
-import { describeScene, DIRTY, gateChoices, inferOutfit, parseDirectives, WARDROBE, wear, wornSection, type WardrobeId, type Worn } from "@/lib/rin/scene";
+import { describeScene, DIRTY, gateChoices, inferOutfit, isComfortable, parseDirectives, settleFace, towelCameOff, WARDROBE, wear, wornSection, type WardrobeId, type Worn } from "@/lib/rin/scene";
 import { deriveRinState } from "@/lib/rin/character-state";
 import { applyBodyEvents, applyFactOps, CALM, decayMood, driftNeeds, markShower, showeredNow, mindSection, moodFace, parseReflection, reflectionPrompt, RIN_PERSONA, START_NEEDS, stepMood, type Fact, type Mood, type Needs, type Rating } from "@/lib/rin/mind";
 import { FIREBASE_PROJECT_ID } from "@/lib/firebase-config";
@@ -209,10 +209,11 @@ export async function POST(req: Request) {
     }
 
     const memory = await readMemory(verified.user.uid, token);
-    const scene = describeScene(body?.scene);
     // What he sees is the truth: if it is not what she last remembers putting on, she changed in between.
     const shown = body?.scene?.outfit, locked = body?.scene?.outfitLocked === true;
     const worn = isOutfit(shown) && memory.worn.at(-1)?.outfit !== shown ? wear(memory.worn, shown, locked ? "him" : "her") : memory.worn;
+    const comfortable = isComfortable(worn);
+    const scene = describeScene(body?.scene, comfortable);
     const roleplay = typeof body?.roleplay === "string" ? body.roleplay.trim().slice(0, 1500) : "";
 
     // Rin speaks first only when the user has been away long enough (or has never talked to her).
@@ -296,7 +297,7 @@ ${wornSection(worn)}`;
     const lastUser = [...messages].reverse().find((message: any) => message.role === "user")?.content || "";
     const userMessages = greeting ? [] : (messages as { role: string; content: string }[]).filter((m) => m.role === "user").map((m) => m.content);
     // She sometimes describes changing clothes but forgets the tag; her words (or his, describing her) still count.
-    const described = !parsed.outfit && !greeting ? inferOutfit(reply, lastUser) : undefined;
+    const described = !parsed.outfit && !greeting ? (shown === "towel" && towelCameOff(reply) ? "shower" : inferOutfit(reply, lastUser)) : undefined;
     if (described) parsed.outfit = described;
     const gateCtx = { greeting, roleplay: Boolean(roleplay), userMessages, scene: body?.scene, localTime, described: Boolean(described), showered: showeredNow(needs, localDate, hour), recent: greeting ? [] : [...(messages as { content: string }[]).slice(-10).map((m) => m.content), reply] };
     const { outfit, room } = gateChoices(parsed, gateCtx);
@@ -314,8 +315,10 @@ ${wornSection(worn)}`;
     // Face priority: Rin's own choice > a clear reaction to his message > her current mood (never a blank reset).
     // If she didn't tag a face, read her own words: a flirty or dirty reply gets a teasing face and maybe a seduce pose.
     const seductive = !greeting && (DIRTY.test(reply) || /seduc|kiss|naughty|bit(e|ing) (my|your) lip|closer to you/i.test(reply));
-    const expression = parsed.expression
-      ?? (seductive ? TEASING_FACES[Math.floor(Math.random() * TEASING_FACES.length)] : reaction && reaction.expression !== "neutral" ? reaction.expression : moodFace(mood));
+    const provoked = !greeting && (Boolean(body?.scene?.touches?.length) || DIRTY.test(lastUser) || /\b(flirt|kiss|sexy|hot|cute|beautiful|gorgeous|pretty|blush|shy|peel|hug|touch|strok)|สวย|น่ารัก|จูบ|กอด/i.test(lastUser));
+    const settle = (face?: string) => settleFace(face, comfortable && !outfit, provoked);
+    const expression = settle(parsed.expression
+      ?? (seductive ? TEASING_FACES[Math.floor(Math.random() * TEASING_FACES.length)] : reaction && reaction.expression !== "neutral" ? reaction.expression : moodFace(mood)));
     const pose = parsed.pose;
     const reactionPose = pose ? undefined : seductive ? `seduce-${1 + Math.floor(Math.random() * 3)}` : reaction?.reactionPose ?? undefined;
     const exchange = greeting ? `Rin (spoke first): ${reply.slice(0, 500)}` : `You: ${lastUser.slice(0, 350)}\nRin: ${reply.slice(0, 500)}`;
@@ -332,13 +335,13 @@ ${wornSection(worn)}`;
       const nextNeeds = roleplay ? needs : outfit === "towel" || outfit === "shower" || events.includes("showered") ? markShower(bathed, localDate, hour) : bathed;
       await persistMemory(verified.user.uid, token, memory.summary, trace, history, mind, { needs: nextNeeds });
       // She has reacted to his pick by now; a change she made in this reply is remembered too.
-      const now = (outfit ? wear(worn.map((w) => ({ ...w, told: true })), outfit, locked ? "him" : "her") : worn).map((w) => ({ ...w, told: true }));
+      const now = (outfit ? wear(worn.map((w) => ({ ...w, told: true })), outfit, locked ? "him" : "her") : worn).map((w, i, log) => ({ ...w, told: true, ...(!greeting && !outfit && i === log.length - 1 ? { used: Math.min(3, (w.used ?? 0) + 1) } : {}) }));
       // Skipped if he picked something else while she was writing: his newer pick stays.
       const before = JSON.stringify(memory.worn);
       if (JSON.stringify(now) !== before && JSON.stringify((await readMemory(verified.user.uid, token)).worn) === before) await saveWorn(verified.user.uid, token, now);
     });
 
-    return NextResponse.json({ text: reply, needs, ...(outfit ? { outfit } : {}), ...(suggestedOutfit ? { suggestedOutfit } : {}), ...(expression ? { expression } : {}), ...(pose ? { pose } : {}), ...(reactionPose ? { reactionPose } : {}), ...(room ? { room } : {}), ...(parsed.beats.length > 1 ? { beats: parsed.beats } : {}) });
+    return NextResponse.json({ text: reply, needs, ...(outfit ? { outfit } : {}), ...(suggestedOutfit ? { suggestedOutfit } : {}), ...(expression ? { expression } : {}), ...(pose ? { pose } : {}), ...(reactionPose ? { reactionPose } : {}), ...(room ? { room } : {}), ...(parsed.beats.length > 1 ? { beats: parsed.beats.map((b) => ({ ...b, expression: settle(b.expression) })) } : {}) });
   } catch (error) {
     console.error("[RIN CHAT ERROR]", error);
     return NextResponse.json({ error: "Rin's reply couldn't be completed. Please try again." }, { status: 500 });

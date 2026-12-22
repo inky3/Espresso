@@ -220,6 +220,13 @@ function RinPage() {
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
     touchTimerRef.current = setTimeout(endTouch, 5000);
   };
+  // A shy face passes: after half a quiet minute she is at ease again.
+  useEffect(() => {
+    if (sending || manualExpression || !/fluster|embarrass|unintended/.test(characterExpression)) return;
+    const timer = setTimeout(() => setCharacterExpression("neutral"), 30_000);
+    return () => clearTimeout(timer);
+  }, [characterExpression, manualExpression, messages, sending]);
+
   const greetedRef = useRef(false);
 
   const currentScene = () => ({
