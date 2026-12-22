@@ -83,7 +83,10 @@ const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>>
   towel: twoStep("towel"),
   pajamas: twoStep("pajamas"),
   afterdark: twoStep("afterdark"),
-  santa: twoStep("santa"),
+  santa: {
+    off: ["hat-off", "sweater-1", "sweater-2", "sweater-3", "skirt-1", "skirt-2", "skirt-3", "skirt-4"].map((f) => `santa-pose-${f}`),
+    on: ["wear-skirt-1", "wear-skirt-2", "wear-skirt-3", "wear-skirt-4", "wear-sweater-1", "wear-sweater-2", "wear-sweater-3", "wear-sweater-4", "hat-on-1", "hat-on-2"].map((f) => `santa-pose-${f}`),
+  },
   giftwrap: twoStep("giftwrap"),
   reindeer: twoStep("reindeer"),
   sundress: {
