@@ -10,12 +10,13 @@ import { TOUCH_REACTIONS, type TouchId, type TouchKind, type TouchZone } from "@
 import { isNightAt, outfitArt, POSE_IDS, ROOMS, type PoseId, type RoomId } from "@/lib/rin/scene";
 import { sleepiness, type Needs } from "@/lib/rin/mind";
 
-/** Roleplay styling: *narration* is shown dimmer and in italics; everything else is Rin speaking. */
-function renderMessage(content: string) {
-  return content.split(/(\*[^*\n]+\*)/g).map((part, index) =>
-    part.length > 2 && part.startsWith("*") && part.endsWith("*")
-      ? <span key={index} className="italic text-zinc-400 max-lg:text-zinc-300">{part.slice(1, -1)}</span>
-      : part,
+/** *Narration* keeps its asterisks and is dim italic; her spoken words are bright gold. */
+function renderMessage(content: string, hers = true) {
+  // While a reply is still being typed out, narration that is not closed yet already counts as narration.
+  return content.split(/(\*[^*\n]+(?:\*|$))/g).map((part, index) =>
+    part.length > 1 && part.startsWith("*")
+      ? <span key={index} className="italic text-zinc-400">{part}</span>
+      : hers ? <span key={index} className="font-medium text-[#f7dc98]">{part}</span> : part,
   );
 }
 
@@ -660,7 +661,7 @@ function RinPage() {
                 ) : messages.map((message, index) => (
                   <div key={index} className={message.role === "user" ? "flex justify-end" : "flex justify-start"}>
                     <div className={message.role === "user" ? "max-w-[88%] rounded-2xl rounded-br-md bg-[#c6a45b]/15 px-4 py-3 text-sm leading-6 text-zinc-100 max-lg:bg-[#4a3b1c]/85 max-lg:backdrop-blur-md" : "max-w-[92%] rounded-2xl rounded-bl-md border border-white/[0.07] bg-white/[0.035] px-4 py-3 whitespace-pre-wrap text-sm leading-6 text-zinc-200 max-lg:bg-[#121014]/80 max-lg:backdrop-blur-md"}>
-                      {renderMessage(message.content)}
+                      {renderMessage(message.content, message.role === "assistant")}
                       {message.role === "assistant" && message.content && (
                         <div className="mt-1.5 flex gap-0.5" aria-label="Rate this reply">
                           {[1, 2, 3, 4, 5].map((star) => (
