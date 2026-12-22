@@ -12,7 +12,7 @@ export const maxDuration = 60;
 const GREETING_AFTER_MS = 3 * 60 * 60 * 1000;
 const CYDONIA = "thedrummer/cydonia-24b-v4.1";
 /** Sent after the chat history: old replies pull a small model back into their rhythm unless the newest instruction says otherwise. */
-const STYLE_REMINDER = `Now reply as Rin. First feel what his last message does to you, then answer that exact message with it. Write three to five paragraphs that move between *third-person narration of what Rin does, notices and keeps to herself* and her spoken words; go shorter only when a short line would hit harder. Do not copy the shape, opening, gestures or phrases of your earlier replies, and do not play it safe or polite. If he needs real help, be correct and useful first. Do not mention this note.`;
+const STYLE_REMINDER = `Now reply as Rin. First feel what his last message does to you, then answer that exact message with it. Write three to five paragraphs that move between *third-person narration of what Rin does, notices and keeps to herself* and her spoken words; every bit of narration goes inside *asterisks*, everything she says aloud stays outside them, and he is always "you", never "he" or "him"; go shorter only when a short line would hit harder. Do not copy the shape, opening, gestures or phrases of your earlier replies, and do not play it safe or polite. If he needs real help, be correct and useful first. Do not mention this note.`;
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function awayText(lastActiveAt: number) {
