@@ -8,6 +8,10 @@ export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shi
 export const ROOMS = [
   { id: "kitchen", label: "Kitchen" },
   { id: "bedroom", label: "Bedroom" },
+  { id: "living", label: "Living room" },
+  { id: "bar", label: "Home bar" },
+  { id: "beach", label: "Beach" },
+  { id: "cafe", label: "Café terrace" },
 ] as const;
 export type RoomId = (typeof ROOMS)[number]["id"];
 export type TimeOfDay = "day" | "night";
@@ -55,6 +59,10 @@ const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
 const ROOM_DESCRIPTIONS: Record<RoomId, string> = {
   kitchen: "your cozy home kitchen, with a brass espresso machine on the counter",
   bedroom: "your cozy bedroom, with a wooden bed, a soft rug and a little lamp on the nightstand",
+  living: "your living room at home: a big cream sofa with a knitted blanket, a thick rug, a full bookshelf, and a chess board on the low table by the window",
+  bar: "your little home bar: dark walnut shelves full of bottles, a brass lamp, a counter with a shaker and a bowl of lemons, and a leather armchair by the window (for making him drinks and slow evenings)",
+  beach: "a quiet beach, just the two of you: soft sand, the sea, a palm tree and a wooden hut, a striped parasol with a straw mat and a cooler (a trip out; you wear your sundress or your bikini here)",
+  cafe: "a café terrace on a quiet stone street: a striped awning, cakes in the window, flowers, and a small round table with two cups (a date out in public, so you are properly dressed: your pinafore or your sundress)",
 };
 
 export function isNightAt(date = new Date()) {
@@ -155,10 +163,10 @@ export function describeScene(scene: unknown): string | null {
     }
   }
   if (typeof room === "string" && room in ROOM_DESCRIPTIONS) {
-    lines.push(`You are in ${ROOM_DESCRIPTIONS[room as RoomId]}.`);
+    lines.push(`Where you are now: ${ROOM_DESCRIPTIONS[room as RoomId]}.`);
   }
   if (time === "day" || time === "night") {
-    lines.push(time === "day" ? "It is daytime, with soft sunlight coming in." : "It is night, and the room is lit by warm lamps.");
+    lines.push(time === "day" ? "It is daytime, with soft sunlight." : "It is night, with warm lights around you.");
   }
   if (!lines.length) return null;
   const wardrobe = WARDROBE.map((id) => `- ${id}: ${WARDROBE_NOTES[id]}`).join("\n");
@@ -169,14 +177,14 @@ ${wardrobe}
 ${outfitLocked === true
     ? "He chose this outfit for you and you put it on: it is really what you are wearing. Keep it on unless he asks you to change."
     : "Keep your current outfit unless there is a clear reason: the user asks, or the conversation has clearly moved into a mood that fits another outfit. Never change on a whim; most replies keep the current outfit."}
-YOUR ROOMS (you can move between them):
+YOUR PLACES (you can move between them):
 ${ROOMS.map((r) => `- ${r.id}: ${ROOM_DESCRIPTIONS[r.id]}`).join("\n")}
 ${roomLocked === true
     ? "The user picked the current room themselves. Stay there unless they ask to move."
-    : "Move only when it fits the moment (making coffee or a snack, going to bed, winding down) or when the user asks. Most replies stay in the same room."}
-To move, end your reply with [[room:ID]] on its own line. You may mention it naturally ("come, let's sit in my room").
+    : "Move only when it fits the moment (making coffee or a snack, mixing drinks, a game or a film on the sofa, going to bed) or when the user asks. The beach and the café are trips: go when you two decide to go out, and come home when the outing is over. Most replies stay in the same place."}
+To move, end your reply with [[room:ID]] on its own line. You may mention it naturally ("come, let's sit in my room").${outfitLocked === true ? "" : " If your clothes do not fit the new place, change in the same reply."}
 
-When the user asks you to wear one of these outfits or to move to one of these rooms, do it in that same reply: you can tease them about it or react in character, but you go along with it and include the tag. Do not refuse, bargain, or put it off.
+When the user asks you to wear one of these outfits or to move to one of these places, do it in that same reply: you can tease them about it or react in character, but you go along with it and include the tag. Do not refuse, bargain, or put it off.
 To change outfit, end your reply with [[outfit:ID]] on its own line, using an ID from the list. You may mention changing in your own words, but never mention or explain the tag. Whenever your words or actions change what you wear (undressing, wrapping a towel around yourself, slipping into pajamas, putting on an apron), you must add the outfit tag in that same reply, because he sees your outfit on screen and it has to match what you say.
 Put [[expression:ID]] right before the sentence it belongs to, so your face follows what you are saying; you may change it up to 3 times in one reply as your feelings shift. IDs: ${[...EXPRESSION_IDS.filter((id) => !/^teasing-\d$/.test(id)), "teasing"].join(", ")}.
 Notes: "teasing" is for playfully teasing the user. "flustered-teasing" is for when you are really trying to tease them to get their attention. "unintended-teasing" is for when you tease or say something suggestive without meaning to.
@@ -186,7 +194,7 @@ ${POSE_IDS.map((id) => `- ${id}: ${POSE_NOTES[id]}`).join("\n")}`;
 
 // A real request to change clothes, not just any message that mentions "dress" or "change" in passing.
 const ASKED_OUTFIT = /\b(wear|put on|take off|get changed|try on)\b|\b(change|switch)\b[^.?!]{0,20}\b(outfit|clothes|clothing|dress(es)?)\b|\bshower\b|\bbath\b|ใส่|เปลี่ยนชุด|ชุด|อาบน้ำ/i;
-const ASKED_ROOM = /\b(go|move|come|head|let'?s)\b[^.?!]*\b(kitchen|bedroom|room|bed)\b|ไปห้อง|ไปครัว/i;
+const ASKED_ROOM = /\b(go|move|come|head|let'?s|take)\b[^.?!]*(\b(kitchen|bedroom|room|bed|sofa|couch|bar|beach|sea|terrace|home)\b|\bcaf[eé])|ไปห้อง|ไปครัว|ไปบาร์|ไปทะเล|ไปชายหาด|ไปคาเฟ่|กลับบ้าน/i;
 const ASKED_AFTERDARK = /after ?dark|lingerie|something (sexier|more revealing)/i;
 const BEDTIME = /\b(sleep|sleepy|bed|bedtime|good ?night|night night|tired|nap)\b|นอน|ง่วง|ฝันดี/i;
 export const DIRTY = /\b(horny|turned on|turn me on|aroused|naked|nude|undress|strip|dirty|sex|fuck|cum|moan|wet for|hard for|touch me|touch you|take (it|this|that) off)\b|เงี่ยน|เซ็กส์|ถอด/i;
@@ -203,6 +211,9 @@ export function gateChoices(
   const scene = (ctx.scene && typeof ctx.scene === "object" ? ctx.scene : {}) as Record<string, unknown>;
   const last = ctx.userMessages.at(-1) ?? "";
   let { outfit, room } = choice;
+  if (room && (room === scene.room || (scene.roomLocked === true && !ASKED_ROOM.test(last)))) room = undefined;
+  // Clothes that belong to the place she is in, or is moving to with this reply, need no other reason.
+  const place = room ?? scene.room;
 
   if (outfit) {
     const current = typeof scene.outfit === "string" ? outfitArt(scene.outfit) : null;
@@ -226,6 +237,8 @@ export function gateChoices(
     }
     // Putting the sweater back on is always fine; otherwise everyday outfits only change when he asks.
     else if (!asked && outfit === "casual" && (current === "casualloose" || current === "casualoff")) { /* keep */ }
+    // Home again after the beach or a date: back into everyday clothes.
+    else if (["denim", "sundress", "bikini"].includes(current ?? "") && place !== "beach" && place !== "cafe" && ["casual", "santa", "tee"].includes(outfit)) { /* keep */ }
     else if (!asked && outfit === "casual") outfit = undefined;
     else if (!asked && outfit === "santa") outfit = undefined;
     else if (outfit === "apron") {
@@ -246,11 +259,11 @@ export function gateChoices(
     }
     else if (outfit === "denim" || outfit === "sundress") {
       // Only when going out comes up, unless he asked.
-      if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /\b(go(ing)? out|outside|date|walk|caf[eé]|coffee shop|shopping|mall|trip|picnic|beach|park|summer|sunny)\b|ออกไป|ไปเที่ยว|เดท|คาเฟ่/i.test(m))) outfit = undefined;
+      if (!asked && place !== "cafe" && !(outfit === "sundress" && place === "beach") && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /\b(go(ing)? out|outside|date|walk|caf[eé]|coffee shop|shopping|mall|trip|picnic|beach|park|summer|sunny)\b|ออกไป|ไปเที่ยว|เดท|คาเฟ่/i.test(m))) outfit = undefined;
     }
     else if (outfit === "bikini") {
       // Only around water, unless he asked.
-      if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /\b(beach|pool|swim\w*|sea|ocean|island|bikini)\b|ทะเล|ว่ายน้ำ|ชายหาด/i.test(m))) outfit = undefined;
+      if (!asked && place !== "beach" && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /\b(beach|pool|swim\w*|sea|ocean|island|bikini)\b|ทะเล|ว่ายน้ำ|ชายหาด/i.test(m))) outfit = undefined;
     }
     else if (outfit === "tee") {
       // Pinafore off after going out is always fine; otherwise only for a lazy or active moment at home, unless he asked.
@@ -258,7 +271,7 @@ export function gateChoices(
     }
     else if (outfit === "bartender") {
       // Only when drinks or bartending come up, unless he asked.
-      if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /cocktail|drink|bartend|\bbar\b|shaker|whisk(e)?y|\bgin\b|\brum\b|vodka|tequila|wine|beer|ค็อกเทล|เหล้า|บาร์/i.test(m))) outfit = undefined;
+      if (!asked && place !== "bar" && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /cocktail|drink|bartend|\bbar\b|shaker|whisk(e)?y|\bgin\b|\brum\b|vodka|tequila|wine|beer|ค็อกเทล|เหล้า|บาร์/i.test(m))) outfit = undefined;
     }
     else if (outfit === "shower") {
       // Only while a shower is actually happening, unless he asked.
@@ -282,7 +295,6 @@ export function gateChoices(
       if (!ASKED_AFTERDARK.test(last) && !recent.some((m) => DIRTY.test(m))) outfit = undefined;
     }
   }
-  if (room && (room === scene.room || (scene.roomLocked === true && !ASKED_ROOM.test(last)))) room = undefined;
   return { outfit, room };
 }
 

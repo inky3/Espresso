@@ -124,7 +124,7 @@ function loadSprite(key: string) {
   return Promise.race([image.decode().catch(() => {}), new Promise<void>((done) => setTimeout(done, 8000))]);
 }
 /** Horizontal focus per room, so the open floor sits behind Rin. */
-const ROOM_FOCUS: Record<RoomId, string> = { kitchen: "44% 50%", bedroom: "47% 50%" };
+const ROOM_FOCUS: Record<RoomId, string> = { kitchen: "44% 50%", bedroom: "47% 50%", living: "50% 50%", bar: "50% 50%", beach: "50% 50%", cafe: "60% 50%" };
 
 /** Outfits that have artwork. Everything else falls back to the closest one. */
 export const SUPPORTED_OUTFITS = [
@@ -384,7 +384,7 @@ export default function RinStage({
             alt=""
             aria-hidden="true"
             draggable={false}
-            loading={id === room ? "eager" : "lazy"}
+            fetchPriority={id === room ? "high" : "low"}
             className="absolute inset-0 h-full w-full scale-[1.04] select-none object-cover transition-opacity duration-[1200ms] ease-in-out"
             style={{
               opacity: id === room && (time === "night") === night ? 1 : 0,
