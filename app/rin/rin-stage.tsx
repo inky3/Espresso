@@ -99,7 +99,7 @@ const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>>
   bikini: { off: ["bikini-pose-wrap-1", "bikini-pose-wrap-2"], on: ["bikini-pose-tie-1", "bikini-pose-tie-2", "bikini-pose-tie-3", "bikini-pose-tie-4"] },
   // She turns her back before the shirt goes up.
   wetshirt: {
-    off: ["off-1", "off-2", "off-3", "off-4", "off-5"].map((f) => `wetshirt-pose-${f}`),
+    off: ["off-1", "off-2", "off-3", "off-4", "off-5", "off-6"].map((f) => `wetshirt-pose-${f}`),
     on: ["wear-1", "wear-2", "wear-3", "wear-4", "wear-5", "wear-6", "done"].map((f) => `wetshirt-pose-${f}`),
   },
   tee: { off: SHIRT, on: [...SHIRT.toReversed(), "tee-pose-shirt-on-1", "tee-pose-shirt-on-2"] },
@@ -119,7 +119,7 @@ export function changeFrames(from: OutfitArt, to: OutfitArt): string[] {
   return [...(CHANGE_FRAMES[from]?.off ?? []), ...(CHANGE_FRAMES[to]?.on ?? [])];
 }
 /** She takes her time. Outfits with only two frames, and the last look when she is done, hold longer. */
-const frameMs = (key: string) => (key.includes("-pose-change-") || key.endsWith("-on-2") || key.endsWith("-done") ? 1000 : 650);
+const frameMs = (key: string) => (key.includes("-pose-change-") || key.endsWith("-on-2") || key.endsWith("-done") || key.endsWith("-off-6") ? 1000 : 650);
 
 /** Every face and pose of one outfit; only the outfit she wears is loaded. */
 const outfitSprites = (outfit: OutfitArt) => [
