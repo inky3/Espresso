@@ -4,7 +4,7 @@
  * replies match what the user actually sees.
  */
 
-export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "afterdarkoff" | "pajamas" | "pajamasopen" | "towel" | "apron" | "maid" | "bartender" | "shower" | "santa" | "giftwrap" | "reindeer";
+export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "afterdarkoff" | "pajamas" | "pajamasopen" | "towel" | "apron" | "maid" | "bartender" | "shower" | "santa" | "giftwrap" | "reindeer" | "denim" | "tee";
 export const ROOMS = [
   { id: "kitchen", label: "Kitchen" },
   { id: "bedroom", label: "Bedroom" },
@@ -23,6 +23,7 @@ export function outfitArt(outfit: string): OutfitArt {
   if (outfit === "santa") return "santa";
   if (outfit === "giftwrap") return "giftwrap";
   if (outfit === "reindeer") return "reindeer";
+  if (outfit === "denim" || outfit === "tee") return outfit;
   // December: her everyday look is the Christmas sweater dress instead of the usual casual one.
   return new Date().getMonth() === 11 ? "santa" : "casual";
 }
@@ -45,6 +46,8 @@ const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
   santa: "a cream cable-knit off-shoulder sweater with a red ribbon bow at the chest, a red plaid pleated mini skirt with white pom-pom trim, red and white striped thigh-high socks, brown lace-up ankle boots, and a red santa hat/headband with white fur trim",
   giftwrap: "a red satin ribbon bow bikini top and matching ribbon bow panties wrapped like a Christmas present, a red ribbon choker, sheer black thigh-high stockings, black strappy heels, and the red santa hat",
   reindeer: "a brown lace lingerie set styled as a reindeer: a strappy lace bra and matching panties with a harness of thin straps, a red bell choker, fuzzy white wrist cuffs, a reindeer antler headband with a red bow, sheer brown thigh-high stockings and brown ankle-strap heels",
+  denim: "a light denim pinafore dress buckled over a white short-sleeve T-shirt, with white sneakers (black shorts underneath)",
+  tee: "a loose white short-sleeve T-shirt, short black shorts with white trim and a drawstring, and white sneakers",
 };
 
 const ROOM_DESCRIPTIONS: Record<RoomId, string> = {
@@ -58,7 +61,7 @@ export function isNightAt(date = new Date()) {
 }
 
 /** Outfits Rin can choose for herself (catalogue IDs that have artwork). */
-export const WARDROBE = ["casual", "casualloose", "casualoff", "apron", "towel", "shower", "bartender", "maid", "afterdark", "afterdarkoff", "pajamas", "pajamasopen", "santa", "giftwrap", "reindeer"] as const;
+export const WARDROBE = ["casual", "casualloose", "casualoff", "apron", "towel", "shower", "bartender", "maid", "afterdark", "afterdarkoff", "pajamas", "pajamasopen", "santa", "giftwrap", "reindeer", "denim", "tee"] as const;
 export type WardrobeId = (typeof WARDROBE)[number];
 
 /** Her skimpiest outfits — little more than lingerie. She gets shy and self-conscious in these. */
@@ -105,6 +108,8 @@ const WARDROBE_NOTES: Record<WardrobeId, string> = {
   santa: `${OUTFIT_DESCRIPTIONS.santa} (your everyday December outfit, instead of your usual sweater and skirt)`,
   giftwrap: `${OUTFIT_DESCRIPTIONS.giftwrap} (playful Christmas dress-up to tease him, only in a flirty mood; ask him first)`,
   reindeer: `${OUTFIT_DESCRIPTIONS.reindeer} (playful Christmas dress-up to tease him, only in a flirty mood; ask him first)`,
+  denim: `${OUTFIT_DESCRIPTIONS.denim} (your casual going-out outfit: dates, walks, cafés, shopping, trips)`,
+  tee: `${OUTFIT_DESCRIPTIONS.tee} (what is left when the pinafore comes off after going out; also for lazy days, chores, games or exercise at home)`,
 };
 
 /** Builds the scene note for Rin's system prompt. Unknown values are ignored. */
@@ -209,6 +214,14 @@ export function gateChoices(
       // Dress-up: only in a flirty or dirty moment, unless he asked.
       if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => DIRTY.test(m) || /flirt|teas|sexy|hot|seduc|christmas|reindeer|antler/i.test(m))) outfit = undefined;
     }
+    else if (outfit === "denim") {
+      // Only when going out comes up, unless he asked.
+      if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /\b(go(ing)? out|outside|date|walk|caf[eé]|coffee shop|shopping|mall|trip|picnic|beach|park)\b|ออกไป|ไปเที่ยว|เดท|คาเฟ่/i.test(m))) outfit = undefined;
+    }
+    else if (outfit === "tee") {
+      // Pinafore off after going out is always fine; otherwise only for a lazy or active moment at home, unless he asked.
+      if (!asked && current !== "denim" && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /\b(comfy|lazy|chill|relax\w*|chores|clean(ing)?|work ?out|exercise|stretch\w*|yoga|games?|chess)\b|ออกกำลังกาย|สบายๆ/i.test(m))) outfit = undefined;
+    }
     else if (outfit === "bartender") {
       // Only when drinks or bartending come up, unless he asked.
       if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /cocktail|drink|bartend|\bbar\b|shaker|whisk(e)?y|\bgin\b|\brum\b|vodka|tequila|wine|beer|ค็อกเทล|เหล้า|บาร์/i.test(m))) outfit = undefined;
@@ -245,6 +258,8 @@ const OUTFIT_WORDS: [WardrobeId, RegExp][] = [
   ["pajamas", /\b(change\w*|slip\w*|put\w*|pull\w*|get\w*)\b[^.!?\n]{0,25}\b(pajamas?|pyjamas?|pjs)\b/i],
   ["apron", /\b(put\w*|ti(e|es|ed|ing)|slip\w*)\b[^.!?\n]{0,20}\bapron\b/i],
   ["maid", /\b(put\w*|change\w*|slip\w*)\b[^.!?\n]{0,25}\bmaid (outfit|uniform|dress|costume)\b/i],
+  ["denim", /\b(put\w*|pull\w*|slip\w*|chang\w*|step\w*)\b(?:(?!\b(off|out)\b)[^.!?\n]){0,30}\b(pinafore|denim dress)\b(?![^.!?\n]{0,10}\boff\b)/i],
+  ["tee", /\b(take|taking|slip\w*|step\w*|pull\w*|shrug\w*)\b[^.!?\n]{0,20}\b(off|out of)\b[^.!?\n]{0,15}\bpinafore\b|\bpinafore\b[^.!?\n]{0,10}\boff\b/i],
   // Back into everyday clothes; "pull the sweater off" must not count.
   ["casual", /\b(put\w*|pull\w*|slip\w*|get\w*|tug\w*)\b(?:(?!\boff\b)[^.!?\n]){0,30}\b(sweater|clothes back on|dressed again|skirt back on)\b(?![^.!?\n]{0,10}\boff\b)/i],
 ];

@@ -35,6 +35,8 @@ const AVAILABLE_FACES: Record<OutfitArt, FaceArt[]> = {
   santa: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   giftwrap: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   reindeer: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
+  denim: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
+  tee: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
 };
 
 /** Strong-moment poses that exist for each outfit: /rin/sprite/<outfit>-pose-<pose>.webp */
@@ -56,28 +58,52 @@ const AVAILABLE_POSES: Record<OutfitArt, PoseId[]> = {
   santa: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   giftwrap: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   reindeer: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
+  denim: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
+  tee: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
 };
 
-/** Changing clothes: frames played when she takes this outfit off, and when she puts it on. */
+/** Changing clothes: sprites played when she takes this outfit off, and when she puts it on. */
+const twoStep = (o: OutfitArt) => ({
+  off: [`${o}-pose-change-off-1`, `${o}-pose-change-off-2`],
+  on: [`${o}-pose-change-on-1`, `${o}-pose-change-on-2`],
+});
+const STRAPS = ["step-1", "strap-1", "step-3", "step-4", "step-5", "strap-2"].map((f) => `denim-pose-${f}`);
+const SKIRT = ["skirt-1", "skirt-2", "skirt-3", "skirt-4"].map((f) => `tee-pose-${f}`);
+const SHIRT = ["shirt-1", "shirt-2", "shirt-3", "shirt-4"].map((f) => `tee-pose-${f}`);
+const DENIM_DONE = ["denim-pose-on-1", "denim-pose-on-2"];
 const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>> = {
-  casual: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
-  apron: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
-  bartender: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
-  maid: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
-  towel: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
-  pajamas: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
-  afterdark: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
-  santa: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
-  giftwrap: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
-  reindeer: { off: ["change-off-1", "change-off-2"], on: ["change-on-1", "change-on-2"] },
+  casual: twoStep("casual"),
+  apron: twoStep("apron"),
+  bartender: twoStep("bartender"),
+  maid: twoStep("maid"),
+  towel: twoStep("towel"),
+  pajamas: twoStep("pajamas"),
+  afterdark: twoStep("afterdark"),
+  santa: twoStep("santa"),
+  giftwrap: twoStep("giftwrap"),
+  reindeer: twoStep("reindeer"),
+  tee: { off: SHIRT, on: [...SHIRT.toReversed(), "tee-pose-shirt-on-1", "tee-pose-shirt-on-2"] },
+  // To or from any other outfit the pinafore and the shirt both change, so only the key moments play.
+  denim: {
+    off: [STRAPS[1], STRAPS[3], STRAPS[5], SKIRT[0], SHIRT[1], SHIRT[3]],
+    on: [SHIRT[3], SHIRT[1], SKIRT[0], STRAPS[5], STRAPS[3], ...DENIM_DONE],
+  },
 };
-const CHANGE_FRAME_MS = 750;
 
-const SPRITES = (Object.keys(AVAILABLE_FACES) as OutfitArt[]).flatMap((outfit) => [
+/** The sprites to play for a change. The pinafore goes over the T-shirt, so between those two only the pinafore moves. */
+export function changeFrames(from: OutfitArt, to: OutfitArt): string[] {
+  if (from === "denim" && to === "tee") return [...STRAPS, ...SKIRT];
+  if (from === "tee" && to === "denim") return [...SKIRT.toReversed(), ...STRAPS.toReversed(), ...DENIM_DONE];
+  return [...(CHANGE_FRAMES[from]?.off ?? []), ...(CHANGE_FRAMES[to]?.on ?? [])];
+}
+/** Outfits with only two frames hold each one longer; the detailed ones play like an animation. */
+const frameMs = (key: string) => (key.includes("-pose-change-") ? 750 : key.endsWith("-on-2") ? 700 : 350);
+
+const SPRITES = [...new Set((Object.keys(AVAILABLE_FACES) as OutfitArt[]).flatMap((outfit) => [
   ...AVAILABLE_FACES[outfit].map((face) => `${outfit}-${face}`),
   ...AVAILABLE_POSES[outfit].map((pose) => `${outfit}-pose-${pose}`),
-  ...[...(CHANGE_FRAMES[outfit]?.off ?? []), ...(CHANGE_FRAMES[outfit]?.on ?? [])].map((f) => `${outfit}-pose-${f}`),
-]);
+  ...(CHANGE_FRAMES[outfit]?.off ?? []), ...(CHANGE_FRAMES[outfit]?.on ?? []),
+]).concat(STRAPS, SKIRT))];
 /** Horizontal focus per room, so the open floor sits behind Rin. */
 const ROOM_FOCUS: Record<RoomId, string> = { kitchen: "44% 50%", bedroom: "47% 50%" };
 
@@ -95,6 +121,8 @@ export const SUPPORTED_OUTFITS = [
   { id: "afterdarkoff", label: "After Dark · shrug off" },
   { id: "pajamas", label: "Pajamas" },
   { id: "pajamasopen", label: "Pajamas · unbuttoned" },
+  { id: "denim", label: "Going out (denim pinafore)" },
+  { id: "tee", label: "T-shirt & shorts" },
   { id: "santa", label: "Christmas (cozy knit)" },
   { id: "giftwrap", label: "Christmas (gift wrap)" },
   { id: "reindeer", label: "Christmas (reindeer)" },
@@ -193,7 +221,9 @@ export function spriteFor(outfit: string, expression: string, pose?: PoseId | nu
       ? { "teasing-1": "teasing", worried: "sad", embarrassed: "flustered-teasing" }
       : o === "hoodie"
         ? { worried: "sad", embarrassed: "flustered-teasing" }
-        : {};
+        : o === "tee"
+          ? { "flustered-teasing": "embarrassed" }
+          : {};
   // Follow the fallback chain (e.g. flustered → embarrassed → flustered-teasing) until a face exists.
   const fallbacks: Partial<Record<FaceArt, FaceArt>> = { flustered: "embarrassed", "happy-2": "happy", "thinking-2": "thinking", ...outfitFallbacks };
   const candidates: FaceArt[] = [];
@@ -290,13 +320,15 @@ export default function RinStage({
     const from = shownOutfitRef.current, to = outfitArt(outfit);
     shownOutfitRef.current = to;
     if (from === to || reducedMotion || from === "casualloose" || to === "casualloose" || from === "pajamasopen" || to === "pajamasopen") return;
-    const frames = [
-      ...(CHANGE_FRAMES[from]?.off ?? []).map((f) => `${from}-pose-${f}`),
-      ...(CHANGE_FRAMES[to]?.on ?? []).map((f) => `${to}-pose-${f}`),
-    ];
+    const frames = changeFrames(from, to);
     if (!frames.length) return;
-    const timers = frames.map((key, i) => setTimeout(() => setChangeFrame(key), i * CHANGE_FRAME_MS));
-    timers.push(setTimeout(() => setChangeFrame(null), frames.length * CHANGE_FRAME_MS));
+    let at = 0;
+    const timers = frames.map((key) => {
+      const timer = setTimeout(() => setChangeFrame(key), at);
+      at += frameMs(key);
+      return timer;
+    });
+    timers.push(setTimeout(() => setChangeFrame(null), at));
     return () => { timers.forEach(clearTimeout); setChangeFrame(null); };
   }, [outfit, reducedMotion]);
 
@@ -347,6 +379,7 @@ export default function RinStage({
                   className="absolute inset-0 h-full w-full select-none object-contain object-bottom transition-[opacity,filter] duration-200 ease-out"
                   style={{
                     opacity: key === active ? 1 : 0,
+                    ...(changeFrame ? { transitionDuration: "90ms" } : {}),
                     filter: night
                       ? "brightness(0.8) sepia(0.32) saturate(1.12) hue-rotate(-6deg) drop-shadow(0 18px 30px rgba(0,0,0,0.35))"
                       : "brightness(1) sepia(0.08) saturate(1.04) drop-shadow(0 18px 30px rgba(0,0,0,0.22))",
