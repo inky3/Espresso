@@ -112,7 +112,7 @@ const WARDROBE_NOTES: Record<WardrobeId, string> = {
   apron: `${OUTFIT_DESCRIPTIONS.apron} (for cooking or baking in the kitchen)`,
   maid: `${OUTFIT_DESCRIPTIONS.maid} (playful dress-up to tease him, only in a flirty mood; ask him first)`,
   bartender: `${OUTFIT_DESCRIPTIONS.bartender} (when you mix drinks for him or talk cocktails and bartending)`,
-  shower: `${OUTFIT_DESCRIPTIONS.shower} (only while you two are in the shower together)`,
+  shower: `${OUTFIT_DESCRIPTIONS.shower} (while you two are in the shower or bath together, and the moment your towel comes off)`,
   towel: `${OUTFIT_DESCRIPTIONS.towel} (only right after a shower or bath)`,
   afterdark: `${OUTFIT_DESCRIPTIONS.afterdark} (only when things get dirty between you, whether he starts it or you do; ask him first)`,
   afterdarkoff: `${OUTFIT_DESCRIPTIONS.afterdarkoff} (next step after After Dark, only when things are already dirty)`,
@@ -128,8 +128,8 @@ const WARDROBE_NOTES: Record<WardrobeId, string> = {
   wetshirt: `${OUTFIT_DESCRIPTIONS.wetshirt} (right after a swim, or caught in the rain; you know how it clings, so you are shy about it)`,
 };
 
-/** One thing she wore: who chose it, when, and whether she has already reacted to being asked into it. */
-export type Worn = { outfit: WardrobeId; by: "him" | "her"; at: number; told: boolean };
+/** One thing she wore: who chose it, when, whether she has already reacted to being asked into it, and how many replies she gave in it (counted up to 3). */
+export type Worn = { outfit: WardrobeId; by: "him" | "her"; at: number; told: boolean; used?: number };
 const WORN_LIMIT = 8;
 
 /** Adds an outfit to what she remembers wearing. While he is still picking (she has not replied yet), only the last pick counts. */
@@ -139,6 +139,14 @@ export function wear(log: Worn[], outfit: WardrobeId, by: Worn["by"], now = Date
   if (last?.outfit === outfit) return [...kept.slice(0, -1), { ...last, by }];
   return [...kept, { outfit, by, at: now, told: by === "her" }].slice(-WORN_LIMIT);
 }
+
+/** She gets used to what she has on: after three replies in it, or when she wore it before. */
+export const isComfortable = (log: Worn[]) => (log.at(-1)?.used ?? 0) >= 3 || log.slice(0, -1).some((w) => w.outfit === log.at(-1)!.outfit);
+
+const SHY_FACES = ["flustered", "embarrassed", "flustered-teasing", "unintended-teasing"];
+/** Once she is comfortable, a shy face needs a reason in what he just did; otherwise she is simply at ease. */
+export const settleFace = (face: string | undefined, comfortable: boolean, provoked: boolean) =>
+  face && comfortable && !provoked && SHY_FACES.includes(face) ? "neutral" : face;
 
 /** Prompt section: what she has worn lately, and a change he just asked for that she still has to react to. */
 export function wornSection(log: Worn[], now = Date.now()): string {
@@ -155,14 +163,16 @@ HE JUST ASKED YOU TO CHANGE${before ? ` out of ${name(before)}` : ""} into ${nam
 }
 
 /** Builds the scene note for Rin's system prompt. Unknown values are ignored. */
-export function describeScene(scene: unknown): string | null {
+export function describeScene(scene: unknown, comfortable = false): string | null {
   if (!scene || typeof scene !== "object") return null;
   const { outfit, room, time, outfitLocked, roomLocked, touches } = scene as Record<string, unknown>;
   const lines: string[] = [];
   if (typeof outfit === "string" && outfit.length <= 32) {
     lines.push(`You are wearing ${OUTFIT_DESCRIPTIONS[outfitArt(outfit)]}.`);
     lines.push("He can see you on screen in exactly this outfit, so your *actions* must match it: tease with it, adjust it, let it slip a little, but never describe taking it off or being undressed unless you change outfit with a tag.");
-    if (VERY_EXPOSED_OUTFITS.includes(outfit as WardrobeId)) {
+    if (comfortable) {
+      lines.push("You have been in this for a while and you are used to it now. You are at ease: no blushing, fidgeting, covering up or stammering about your clothes. Feel whatever the conversation makes you feel, and let your face be neutral, happy, curious or anything else that fits. Get flustered again only if he does something new and bold.");
+    } else if (VERY_EXPOSED_OUTFITS.includes(outfit as WardrobeId)) {
       lines.push("This outfit shows off a lot, and it makes you shy — you blush easily, get flustered, fidget or cover up a little with your arms, and your voice gets smaller, even while you still enjoy him looking. Being shy doesn't stop you from posing for him, even an embarrassing one — you can still strike a pose while flustered, that's part of the fun. If you picked this to impress him, you're not fully sure he likes it, so once in a while let a little nervous stutter slip into a line, like \"D-do you like it?\" or \"I-it's not too much, right?\" — a touch of a stammer, not every sentence, and never written out as more than one or two broken-up words per line.");
     }
   }
@@ -201,7 +211,7 @@ ${POSE_IDS.map((id) => `- ${id}: ${POSE_NOTES[id]}`).join("\n")}`;
 }
 
 // A real request to change clothes, not just any message that mentions "dress" or "change" in passing.
-const ASKED_OUTFIT = /\b(wear|put on|take off|get changed|try on)\b|\b(change|switch)\b[^.?!]{0,20}\b(outfit|clothes|clothing|dress(es)?)\b|\bshower\b|\bbath\b|ใส่|เปลี่ยนชุด|ชุด|อาบน้ำ/i;
+const ASKED_OUTFIT = /\b(wear|put on|take off|get changed|try on)\b|\bpeel\w*\b[^.?!]{0,20}\boff\b|\b(change|switch)\b[^.?!]{0,20}\b(outfit|clothes|clothing|dress(es)?)\b|\bshower\b|\bbath\b|ใส่|เปลี่ยนชุด|ชุด|อาบน้ำ/i;
 const ASKED_ROOM = /\b(go|move|come|head|let'?s|take)\b[^.?!]*(\b(kitchen|bedroom|room|bed|sofa|couch|bar|beach|sea|terrace|home)\b|\bcaf[eé])|ไปห้อง|ไปครัว|ไปบาร์|ไปทะเล|ไปชายหาด|ไปคาเฟ่|กลับบ้าน/i;
 const ASKED_AFTERDARK = /after ?dark|lingerie|something (sexier|more revealing)/i;
 const BEDTIME = /\b(sleep|sleepy|bed|bedtime|good ?night|night night|tired|nap)\b|นอน|ง่วง|ฝันดี/i;
@@ -329,6 +339,11 @@ export function inferOutfit(...texts: string[]): WardrobeId | undefined {
   for (const text of texts) for (const [id, re] of OUTFIT_WORDS) if (re.test(text)) return id;
   return undefined;
 }
+
+/** True when her narration says the towel came off (not when it only slips, or almost does). */
+export const towelCameOff = (reply: string) => (reply.match(/\*[^*]+\*/g) ?? []).join(" ").split(/[.!?;\n]/).some((sentence) =>
+  !/n['’]t\b|\b(not|never|almost|nearly|before|if|keeps?|catch\w*|threaten\w*)\b/i.test(sentence) &&
+  /\btowel\b[^,]{0,25}\b(peels?|falls?|fell|drops?|dropped|comes? (off|away)|is (off|gone)|pools?)\b|\b(peel\w*|remov\w*|drop\w*)\b[^,]{0,20}\btowel\b|\b(pull|tak|tug)\w*\b[^,]{0,12}(\boff\b[^,]{0,12}\btowel\b|\btowel\b[^,]{0,8}\b(off|away|open)\b)/i.test(sentence));
 
 export type Beat = { text: string; expression?: string; pose?: PoseId };
 
