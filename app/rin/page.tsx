@@ -13,7 +13,7 @@ import { sleepiness, type Needs } from "@/lib/rin/mind";
 function renderMessage(content: string) {
   return content.split(/(\*[^*\n]+\*)/g).map((part, index) =>
     part.length > 2 && part.startsWith("*") && part.endsWith("*")
-      ? <span key={index} className="italic text-zinc-500">{part.slice(1, -1)}</span>
+      ? <span key={index} className="italic text-zinc-400">{part.slice(1, -1)}</span>
       : part,
   );
 }
@@ -63,6 +63,12 @@ function RinPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [timeMode, setTimeMode] = useState<TimeMode>("auto");
+  // Which AI model speaks as Rin.
+  const [mind, setMind] = useState(() => { try { return window.localStorage.getItem("rin-mind") || ""; } catch { return ""; } });
+  const pickMind = (value: string) => {
+    setMind(value);
+    try { window.localStorage.setItem("rin-mind", value); } catch { /* not remembered */ }
+  };
   const [room, setRoom] = useState<RoomId>(() => savedScene().room ?? "kitchen");
   const [roomLocked, setRoomLocked] = useState(() => savedScene().roomLocked ?? false);
 
@@ -190,7 +196,7 @@ function RinPage() {
     outfitLocked: Boolean(manualOutfit),
     // What she's really supposed to be wearing, regardless of what's displayed: while unlocked this is just
     // the displayed outfit; while locked it's the last confirmed baseline, so "Auto" always has somewhere real to snap to.
-    autoOutfit: manualOutfit ? (suggestedOutfit || characterOutfit) : characterOutfit,
+    autoOutfit: manualOutfit ? (suggestedOutfit || "casual") : characterOutfit,
   });
 
   // Applies what Rin chose for herself (outfit, face, pose). Returns the chosen face, if any.
@@ -221,14 +227,38 @@ function RinPage() {
     return chosenExpression;
   };
 
+  // Changing her clothes is something that happens to her: it is saved in her memory, not only on this screen.
+  const changeOutfit = async (value: string) => {
+    // Auto puts her back in what she would wear by herself, or her everyday clothes.
+    const outfit = value || suggestedOutfit || "casual";
+    setManualOutfit(value);
+    setCharacterOutfit(outfit);
+    hop(0.7);
+    if (!user) return;
+    const token = await user.getIdToken();
+    const response = await fetch("/api/rin/chat", { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ outfit, by: value ? "him" : "her" }) }).catch(() => null);
+    // Not lost if this fails: her next reply sees the outfit on screen and remembers it then.
+    if (!response?.ok) console.warn("Rin's outfit could not be saved yet.");
+  };
+
   // Loads the conversation, then lets Rin speak first if the user has been away for a while.
   const openSpace = async (current: User) => {
     const token = await current.getIdToken();
+    let scene = currentScene();
     const historyResponse = await fetch("/api/rin/chat", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
     if (historyResponse.ok) {
       const historyData = await historyResponse.json();
       if (typeof historyData.idleExpression === "string" && !manualRef.current.expression) setCharacterExpression(historyData.idleExpression);
       if (historyData.needs && typeof historyData.needs === "object") setNeeds(historyData.needs as Needs);
+      // She remembers what she has on, on any device; this browser's copy is only a head start.
+      const wearing = historyData.wearing as { outfit?: string; by?: string } | null;
+      const worn = SUPPORTED_OUTFITS.find((o) => o.id === wearing?.outfit)?.id;
+      if (worn) {
+        const locked = wearing?.by === "him";
+        setCharacterOutfit(worn);
+        setManualOutfit(locked ? worn : "");
+        scene = { ...scene, outfit: worn, outfitLocked: locked, autoOutfit: locked ? "casual" : worn };
+      }
       if (Array.isArray(historyData.messages)) setMessages(historyData.messages.filter((item: { role?: unknown; content?: unknown } | null) => item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string"));
     }
     if (greetedRef.current) return;
@@ -241,7 +271,8 @@ function RinPage() {
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
         body: JSON.stringify({
           greeting: true,
-          scene: currentScene(),
+          mind,
+          scene,
           ...(roleplayRef.current ? { roleplay: roleplayRef.current } : {}),
           localTime: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
           localDate: localDate(),
@@ -372,6 +403,7 @@ function RinPage() {
           localDate: localDate(),
           ...(roleplayRef.current ? { roleplay: roleplayRef.current } : {}),
           messages: nextMessages.slice(-20),
+          mind,
           scene: currentScene(),
         }),
       });
@@ -463,13 +495,7 @@ function RinPage() {
                   </optgroup>
                 </select>
                 <label htmlFor="rin-outfit" className="sr-only">Character outfit</label>
-                <select id="rin-outfit" value={manualOutfit} onChange={(event) => {
-                  const value = event.target.value;
-                  setManualOutfit(value);
-                  if (value) { setCharacterOutfit(value); hop(0.7); }
-                  // Switching back to Auto snaps her straight to what she's supposed to be wearing right now.
-                  else if (suggestedOutfit) { setCharacterOutfit(suggestedOutfit); hop(0.7); }
-                }} className="w-full rounded-full border border-white/10 bg-[#111115] px-3 py-1.5 text-[11px] text-zinc-400 outline-none">
+                <select id="rin-outfit" value={manualOutfit} onChange={(event) => void changeOutfit(event.target.value)} className="w-full rounded-full border border-white/10 bg-[#111115] px-3 py-1.5 text-[11px] text-zinc-400 outline-none">
                   <option value="">Auto outfit</option>
                   {SUPPORTED_OUTFITS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
                 </select>
@@ -492,6 +518,11 @@ function RinPage() {
                   <option value="auto">Auto time</option>
                   <option value="day">Day</option>
                   <option value="night">Night</option>
+                </select>
+                <label htmlFor="rin-mind" className="sr-only">Rin&apos;s AI model</label>
+                <select id="rin-mind" value={mind} onChange={(event) => pickMind(event.target.value)} className="w-full rounded-full border border-white/10 bg-[#111115] px-3 py-1.5 text-[11px] text-zinc-400 outline-none">
+                  <option value="">Mind: DeepSeek (richer)</option>
+                  <option value="cydonia">Mind: Cydonia (uncensored)</option>
                 </select>
                 <span className="mt-1 self-start rounded-full border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.15em] text-emerald-300/80">Private</span>
               </div>
@@ -517,9 +548,6 @@ function RinPage() {
               <div className="pointer-events-none absolute right-4 top-4 z-10 flex flex-col items-end gap-1.5">
                 <div className="rounded-full border border-white/10 bg-black/60 px-3 py-1 text-[10px] text-zinc-300 backdrop-blur-sm">
                   Wearing: {SUPPORTED_OUTFITS.find((o) => o.id === characterOutfit)?.label ?? characterOutfit}
-                  {suggestedOutfit && suggestedOutfit !== characterOutfit && (
-                    <> · should be {SUPPORTED_OUTFITS.find((o) => o.id === suggestedOutfit)?.label ?? suggestedOutfit}</>
-                  )}
                 </div>
                 <div className="rounded-full border border-white/10 bg-black/60 px-3 py-1 text-[10px] text-zinc-300 backdrop-blur-sm">
                   Feeling: {SUPPORTED_EXPRESSIONS.find((e) => e.id === characterExpression)?.label ?? characterExpression}

@@ -1,5 +1,5 @@
 import { NextResponse, after } from "next/server";
-import { describeScene, DIRTY, gateChoices, inferOutfit, parseDirectives, WARDROBE, type WardrobeId } from "@/lib/rin/scene";
+import { describeScene, DIRTY, gateChoices, inferOutfit, parseDirectives, WARDROBE, wear, wornSection, type WardrobeId, type Worn } from "@/lib/rin/scene";
 import { deriveRinState } from "@/lib/rin/character-state";
 import { applyBodyEvents, applyFactOps, CALM, decayMood, driftNeeds, markShower, showeredNow, mindSection, moodFace, parseReflection, reflectionPrompt, RIN_PERSONA, START_NEEDS, stepMood, type Fact, type Mood, type Needs, type Rating } from "@/lib/rin/mind";
 import { FIREBASE_PROJECT_ID } from "@/lib/firebase-config";
@@ -10,8 +10,9 @@ export const maxDuration = 60;
 
 /** Rin greets the user first when they come back after at least this long. */
 const GREETING_AFTER_MS = 3 * 60 * 60 * 1000;
+const CYDONIA = "thedrummer/cydonia-24b-v4.1";
 /** Sent after the chat history: old replies pull a small model back into their rhythm unless the newest instruction says otherwise. */
-const STYLE_REMINDER = `Now reply as Rin. First feel what his last message does to you, then answer that exact message with it. Mix spoken words with *specific body language or private thoughts*. Do not copy the shape, opening, gestures or phrases of your earlier replies, and do not play it safe or polite. If he needs real help, be correct and useful first. Do not mention this note.`;
+const STYLE_REMINDER = `Now reply as Rin. First feel what his last message does to you, then answer that exact message with it. Write three to five paragraphs that move between *third-person narration of what Rin does, notices and keeps to herself* and her spoken words; go shorter only when a short line would hit harder. Do not copy the shape, opening, gestures or phrases of your earlier replies, and do not play it safe or polite. If he needs real help, be correct and useful first. Do not mention this note.`;
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function awayText(lastActiveAt: number) {
@@ -27,7 +28,8 @@ function documentName(uid: string) {
 }
 
 type Msg = { role: "user" | "assistant"; content: string; rating?: number };
-const EMPTY_MEMORY = () => ({ summary: "", trace: "", history: [] as Msg[], lastActiveAt: 0, facts: [] as Fact[], mood: CALM, story: "", needs: START_NEEDS, ratings: [] as Rating[] });
+const EMPTY_MEMORY = () => ({ summary: "", trace: "", history: [] as Msg[], lastActiveAt: 0, facts: [] as Fact[], mood: CALM, story: "", needs: START_NEEDS, ratings: [] as Rating[], worn: [] as Worn[] });
+const isOutfit = (value: unknown): value is WardrobeId => (WARDROBE as readonly unknown[]).includes(value);
 function parseJson<T>(raw: unknown, fallback: T): T {
   try { return typeof raw === "string" && raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; }
 }
@@ -57,6 +59,7 @@ async function readMemory(uid: string, token: string) {
       story: typeof data.fields?.story?.stringValue === "string" ? data.fields.story.stringValue : "",
       needs: { ...START_NEEDS, ...parseJson<Partial<Needs>>(data.fields?.needs?.stringValue, {}) } as Needs,
       ratings: parseJson<Rating[]>(data.fields?.ratings?.stringValue, []).filter((r) => r && typeof r.text === "string" && Number.isInteger(r.stars)),
+      worn: parseJson<Worn[]>(data.fields?.worn?.stringValue, []).filter((w) => w && isOutfit(w.outfit) && Number.isFinite(w.at)),
     };
   } catch {
     return EMPTY_MEMORY();
@@ -91,6 +94,24 @@ async function persistMemory(uid: string, token: string, summary: string, trace:
     if (!response.ok) console.error("[RIN MEMORY WRITE]", response.status, await response.text());
   } catch (error) {
     console.error("[RIN MEMORY WRITE FAILED]", error);
+  }
+}
+
+/** Saves only what she wears, so picking an outfit never touches the conversation being written at the same time. */
+async function saveWorn(uid: string, token: string, worn: Worn[]) {
+  try {
+    const response = await fetch(`https://firestore.googleapis.com/v1/${documentName(uid)}?updateMask.fieldPaths=worn`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ fields: { worn: { stringValue: JSON.stringify(worn) } } }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!response.ok) console.error("[RIN WORN WRITE]", response.status);
+    return response.ok;
+  } catch (error) {
+    console.error("[RIN WORN WRITE FAILED]", error);
+    return false;
   }
 }
 
@@ -130,16 +151,21 @@ export async function GET(req: Request) {
   if (!verifyRinSession(req, verified.user.uid)) return NextResponse.json({ error: "Your Rin session has expired. Unlock Rin again." }, { status: 401 });
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const memory = await readMemory(verified.user.uid, token);
-  return NextResponse.json({ messages: memory.history, lastActiveAt: memory.lastActiveAt, idleExpression: moodFace(decayMood(memory.mood)), needs: driftNeeds(memory.needs) });
+  return NextResponse.json({ messages: memory.history, lastActiveAt: memory.lastActiveAt, idleExpression: moodFace(decayMood(memory.mood)), needs: driftNeeds(memory.needs), wearing: memory.worn.at(-1) ?? null });
 }
 
-/** He rates one of her replies (1-5 stars); she learns his taste from the ratings. */
+/** He rates one of her replies (1-5 stars; she learns his taste from it), or changes what she wears. */
 export async function PATCH(req: Request) {
   const verified = await requireFirebaseUser(req, { deniedMessage: RIN_PRIVATE_MESSAGE });
   if (verified.error) return verified.error;
   if (!verifyRinSession(req, verified.user.uid)) return NextResponse.json({ error: "Your Rin session has expired. Unlock Rin again." }, { status: 401 });
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const body = await req.json().catch(() => null);
+  if (isOutfit(body?.outfit)) {
+    const { worn } = await readMemory(verified.user.uid, token);
+    const saved = await saveWorn(verified.user.uid, token, wear(worn, body.outfit, body.by === "her" ? "her" : "him"));
+    return NextResponse.json({ ok: saved }, { status: saved ? 200 : 502 });
+  }
   const stars = Number(body?.stars), content = typeof body?.content === "string" ? body.content : "";
   if (!Number.isInteger(stars) || stars < 1 || stars > 5 || !content || content.length > 8000) return NextResponse.json({ error: "Invalid rating." }, { status: 400 });
   const memory = await readMemory(verified.user.uid, token);
@@ -184,6 +210,9 @@ export async function POST(req: Request) {
 
     const memory = await readMemory(verified.user.uid, token);
     const scene = describeScene(body?.scene);
+    // What he sees is the truth: if it is not what she last remembers putting on, she changed in between.
+    const shown = body?.scene?.outfit, locked = body?.scene?.outfitLocked === true;
+    const worn = isOutfit(shown) && memory.worn.at(-1)?.outfit !== shown ? wear(memory.worn, shown, locked ? "him" : "her") : memory.worn;
     const roleplay = typeof body?.roleplay === "string" ? body.roleplay.trim().slice(0, 1500) : "";
 
     // Rin speaks first only when the user has been away long enough (or has never talked to her).
@@ -220,10 +249,11 @@ EARLIER CONVERSATION NOTES:
 ${memory.trace.slice(-3000)}` : ""}${roleplay ? `
 ROLEPLAY MODE (he set this up; stay in it until he ends it):
 Scenario: ${roleplay}
-Play your part in this scenario. You are Rin with your own looks unless the scenario gives you another role or name. Here the HOW YOU TALK limit on length does not apply: write long, immersive replies like a good roleplay partner, usually three to six paragraphs. Mix *italic narration* of what you do, feel and notice (the room, light, sounds, smells, his body language, small physical details) with your spoken lines. React to everything he does, show your inner thoughts in your actions, and keep the story moving: add events, complications and choices, and end on a moment that invites his next move rather than a question. Never write his actions, words or feelings for him. Stay in the scene: do not break character or call it roleplay unless he writes in (OOC) or ends it. If the scene calls for a different outfit, use an outfit tag. Things that happen in the scene are imaginary, not facts about him.` : ""}${scene ? `
+Play your part in this scenario. You are Rin with your own looks unless the scenario gives you another role or name. Here the HOW YOU TALK limit on length does not apply: write long, immersive replies like a good roleplay partner, usually four to seven paragraphs. Mix *italic narration* of what you do, feel and notice (the room, light, sounds, smells, his body language, small physical details) with your spoken lines. React to everything he does, show your inner thoughts in your actions, and keep the story moving: add events, complications and choices, and end on a moment that invites his next move rather than a question. Never write his actions, words or feelings for him. Stay in the scene: do not break character or call it roleplay unless he writes in (OOC) or ends it. If the scene calls for a different outfit, use an outfit tag. Things that happen in the scene are imaginary, not facts about him.` : ""}${scene ? `
 CURRENT SCENE (exactly what the user sees on screen right now; treat it as true):
 ${scene}
-Mention it naturally only when it is relevant, for example if the user asks what you are wearing or comments on it. Do not describe it unprompted in every reply.` : ""}`;
+Your narration must match it (the clothes you move in, the room around you), but do not describe the whole outfit in every reply.` : ""}
+${wornSection(worn)}`;
 
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
@@ -233,7 +263,9 @@ Mention it naturally only when it is relevant, for example if the user asks what
       },
       body: JSON.stringify({
         // OpenRouter tries these in order, so a wrong or unavailable first ID falls back to the old model.
-        models: [process.env.RIN_MODEL || "thedrummer/cydonia-24b-v4.1"], // uncensored roleplay model; RIN_MODEL in Vercel overrides it
+        // Two minds he can switch between in the menu: a large model that writes richer people, and the small uncensored one.
+        models: body?.mind === "cydonia" ? [CYDONIA] : [process.env.RIN_MODEL || "deepseek/deepseek-v4.1-flash-1017", CYDONIA],
+        reasoning: { enabled: false }, // she answers from feeling; hidden thinking only makes him wait
         frequency_penalty: 0.4, // smaller roleplay models repeat whole phrases; this nudges them to vary
         presence_penalty: 0.3,
         messages: [{ role: "system", content: system }, ...conversation, ...(greeting || roleplay ? [] : [{ role: "system", content: STYLE_REMINDER }])],
@@ -299,6 +331,11 @@ Mention it naturally only when it is relevant, for example if the user asks what
       const bathed = applyBodyEvents(needs, events);
       const nextNeeds = roleplay ? needs : outfit === "towel" || outfit === "shower" || events.includes("showered") ? markShower(bathed, localDate, hour) : bathed;
       await persistMemory(verified.user.uid, token, memory.summary, trace, history, mind, { needs: nextNeeds });
+      // She has reacted to his pick by now; a change she made in this reply is remembered too.
+      const now = (outfit ? wear(worn.map((w) => ({ ...w, told: true })), outfit, locked ? "him" : "her") : worn).map((w) => ({ ...w, told: true }));
+      // Skipped if he picked something else while she was writing: his newer pick stays.
+      const before = JSON.stringify(memory.worn);
+      if (JSON.stringify(now) !== before && JSON.stringify((await readMemory(verified.user.uid, token)).worn) === before) await saveWorn(verified.user.uid, token, now);
     });
 
     return NextResponse.json({ text: reply, needs, ...(outfit ? { outfit } : {}), ...(suggestedOutfit ? { suggestedOutfit } : {}), ...(expression ? { expression } : {}), ...(pose ? { pose } : {}), ...(reactionPose ? { reactionPose } : {}), ...(room ? { room } : {}), ...(parsed.beats.length > 1 ? { beats: parsed.beats } : {}) });

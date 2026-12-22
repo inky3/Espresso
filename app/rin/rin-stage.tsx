@@ -38,6 +38,7 @@ const AVAILABLE_FACES: Record<OutfitArt, FaceArt[]> = {
   denim: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   tee: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   sundress: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
+  bikini: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
 };
 
 /** Strong-moment poses that exist for each outfit: /rin/sprite/<outfit>-pose-<pose>.webp */
@@ -62,6 +63,7 @@ const AVAILABLE_POSES: Record<OutfitArt, PoseId[]> = {
   denim: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   tee: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   sundress: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
+  bikini: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
 };
 
 /** Changing clothes: sprites played when she takes this outfit off, and when she puts it on. */
@@ -88,6 +90,8 @@ const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>>
     off: ["dress-1", "dress-2", "dress-3", "dress-4", "dress-5", "dress-6"].map((f) => `sundress-pose-${f}`),
     on: ["wear-1", "wear-2", "wear-3", "wear-4", "wear-5", "wear-6", "dress-on-1", "dress-on-2"].map((f) => `sundress-pose-${f}`),
   },
+  // She wears the bikini under the next outfit, so only the wrap skirt comes off.
+  bikini: { off: ["bikini-pose-wrap-1", "bikini-pose-wrap-2"], on: ["bikini-pose-tie-1", "bikini-pose-tie-2", "bikini-pose-tie-3", "bikini-pose-tie-4"] },
   tee: { off: SHIRT, on: [...SHIRT.toReversed(), "tee-pose-shirt-on-1", "tee-pose-shirt-on-2"] },
   // To or from any other outfit the pinafore and the shirt both change, so only the key moments play.
   denim: {
@@ -99,6 +103,8 @@ const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>>
 /** The sprites to play for a change. The pinafore goes over the T-shirt, so between those two only the pinafore moves. */
 export function changeFrames(from: OutfitArt, to: OutfitArt): string[] {
   if (from === "denim" && to === "tee") return [...STRAPS, ...SKIRT];
+  // The bikini is already on under the sundress.
+  if (from === "sundress" && to === "bikini") return [...CHANGE_FRAMES.sundress!.off, ...CHANGE_FRAMES.bikini!.on.slice(1)];
   if (from === "tee" && to === "denim") return [...SKIRT.toReversed(), ...STRAPS.toReversed(), ...DENIM_DONE];
   return [...(CHANGE_FRAMES[from]?.off ?? []), ...(CHANGE_FRAMES[to]?.on ?? [])];
 }
@@ -137,6 +143,7 @@ export const SUPPORTED_OUTFITS = [
   { id: "denim", label: "Going out (denim pinafore)" },
   { id: "tee", label: "T-shirt & shorts" },
   { id: "sundress", label: "Summer (sundress)" },
+  { id: "bikini", label: "Beach (lemon bikini)" },
   { id: "santa", label: "Christmas (cozy knit)" },
   { id: "giftwrap", label: "Christmas (gift wrap)" },
   { id: "reindeer", label: "Christmas (reindeer)" },

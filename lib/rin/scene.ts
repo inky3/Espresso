@@ -4,7 +4,7 @@
  * replies match what the user actually sees.
  */
 
-export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "afterdarkoff" | "pajamas" | "pajamasopen" | "towel" | "apron" | "maid" | "bartender" | "shower" | "santa" | "giftwrap" | "reindeer" | "denim" | "tee" | "sundress";
+export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "afterdarkoff" | "pajamas" | "pajamasopen" | "towel" | "apron" | "maid" | "bartender" | "shower" | "santa" | "giftwrap" | "reindeer" | "denim" | "tee" | "sundress" | "bikini";
 export const ROOMS = [
   { id: "kitchen", label: "Kitchen" },
   { id: "bedroom", label: "Bedroom" },
@@ -23,7 +23,7 @@ export function outfitArt(outfit: string): OutfitArt {
   if (outfit === "santa") return "santa";
   if (outfit === "giftwrap") return "giftwrap";
   if (outfit === "reindeer") return "reindeer";
-  if (outfit === "denim" || outfit === "tee" || outfit === "sundress") return outfit;
+  if (outfit === "denim" || outfit === "tee" || outfit === "sundress" || outfit === "bikini") return outfit;
   // December: her everyday look is the Christmas sweater dress instead of the usual casual one.
   return new Date().getMonth() === 11 ? "santa" : "casual";
 }
@@ -48,7 +48,8 @@ const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
   reindeer: "a brown lace lingerie set styled as a reindeer: a strappy lace bra and matching panties with a harness of thin straps, a red bell choker, fuzzy white wrist cuffs, a reindeer antler headband with a red bow, sheer brown thigh-high stockings and brown ankle-strap heels",
   denim: "a light denim pinafore dress buckled over a white short-sleeve T-shirt, with white sneakers (black shorts underneath)",
   tee: "a loose white short-sleeve T-shirt, short black shorts with white trim and a drawstring, and white sneakers",
-  sundress: "a white knee-length summer sundress with thin straps, a ribbon tied at the waist and small blue flowers, with tan strappy sandals (a navy bikini underneath)",
+  sundress: "a white knee-length summer sundress with thin straps, a ribbon tied at the waist and small blue flowers, with tan strappy sandals (a lemon yellow bikini underneath)",
+  bikini: "a lemon yellow bikini with small white flowers and a matching short wrap skirt knotted at one hip, barefoot",
 };
 
 const ROOM_DESCRIPTIONS: Record<RoomId, string> = {
@@ -62,11 +63,11 @@ export function isNightAt(date = new Date()) {
 }
 
 /** Outfits Rin can choose for herself (catalogue IDs that have artwork). */
-export const WARDROBE = ["casual", "casualloose", "casualoff", "apron", "towel", "shower", "bartender", "maid", "afterdark", "afterdarkoff", "pajamas", "pajamasopen", "santa", "giftwrap", "reindeer", "denim", "tee", "sundress"] as const;
+export const WARDROBE = ["casual", "casualloose", "casualoff", "apron", "towel", "shower", "bartender", "maid", "afterdark", "afterdarkoff", "pajamas", "pajamasopen", "santa", "giftwrap", "reindeer", "denim", "tee", "sundress", "bikini"] as const;
 export type WardrobeId = (typeof WARDROBE)[number];
 
 /** Her skimpiest outfits — little more than lingerie. She gets shy and self-conscious in these. */
-const VERY_EXPOSED_OUTFITS: readonly WardrobeId[] = ["afterdarkoff", "shower", "giftwrap", "reindeer"];
+const VERY_EXPOSED_OUTFITS: readonly WardrobeId[] = ["afterdarkoff", "shower", "giftwrap", "reindeer", "bikini"];
 
 /** Faces Rin can ask for. The stage maps them to the closest existing art. */
 export const EXPRESSION_IDS = [
@@ -112,7 +113,34 @@ const WARDROBE_NOTES: Record<WardrobeId, string> = {
   denim: `${OUTFIT_DESCRIPTIONS.denim} (your casual going-out outfit: dates, walks, cafés, shopping, trips)`,
   tee: `${OUTFIT_DESCRIPTIONS.tee} (what is left when the pinafore comes off after going out; also for lazy days, chores, games or exercise at home)`,
   sundress: `${OUTFIT_DESCRIPTIONS.sundress} (for sunny days out, the beach, picnics and sweet dates; prettier than the pinafore)`,
+  bikini: `${OUTFIT_DESCRIPTIONS.bikini} (swimming, the beach or the pool; you are a little shy in it at first)`,
 };
+
+/** One thing she wore: who chose it, when, and whether she has already reacted to being asked into it. */
+export type Worn = { outfit: WardrobeId; by: "him" | "her"; at: number; told: boolean };
+const WORN_LIMIT = 8;
+
+/** Adds an outfit to what she remembers wearing. While he is still picking (she has not replied yet), only the last pick counts. */
+export function wear(log: Worn[], outfit: WardrobeId, by: Worn["by"], now = Date.now()): Worn[] {
+  const kept = log.at(-1)?.told === false ? log.slice(0, -1) : log;
+  const last = kept.at(-1);
+  if (last?.outfit === outfit) return [...kept.slice(0, -1), { ...last, by }];
+  return [...kept, { outfit, by, at: now, told: by === "her" }].slice(-WORN_LIMIT);
+}
+
+/** Prompt section: what she has worn lately, and a change he just asked for that she still has to react to. */
+export function wornSection(log: Worn[], now = Date.now()): string {
+  if (!log.length) return "";
+  const name = (w: Worn) => OUTFIT_DESCRIPTIONS[outfitArt(w.outfit)].split(",")[0];
+  const ago = (w: Worn) => {
+    const minutes = Math.round((now - w.at) / 60_000);
+    return minutes < 5 ? "just now" : minutes < 90 ? `${minutes} minutes ago` : minutes < 36 * 60 ? `${Math.round(minutes / 60)} hours ago` : `${Math.round(minutes / 1440)} days ago`;
+  };
+  const last = log.at(-1)!, before = log.at(-2);
+  return `WHAT YOU HAVE WORN LATELY (this really happened and you remember it; oldest first, the last one is what you have on):
+${log.map((w) => `- ${ago(w)}: ${name(w)} (${w.by === "him" ? "he asked you to wear it" : "you changed into it"})`).join("\n")}${last.told ? "" : `
+HE JUST ASKED YOU TO CHANGE${before ? ` out of ${name(before)}` : ""} into ${name(last)}, and you did, a moment ago. It is on your body now. Let this reply show it once: how it feels to stand in front of him in it, and what you honestly think of his choice.`}`;
+}
 
 /** Builds the scene note for Rin's system prompt. Unknown values are ignored. */
 export function describeScene(scene: unknown): string | null {
@@ -139,7 +167,7 @@ export function describeScene(scene: unknown): string | null {
 YOUR WARDROBE (you change clothes yourself):
 ${wardrobe}
 ${outfitLocked === true
-    ? "The user picked your current outfit themselves. Keep it unless they ask you to change."
+    ? "He chose this outfit for you and you put it on: it is really what you are wearing. Keep it on unless he asks you to change."
     : "Keep your current outfit unless there is a clear reason: the user asks, or the conversation has clearly moved into a mood that fits another outfit. Never change on a whim; most replies keep the current outfit."}
 YOUR ROOMS (you can move between them):
 ${ROOMS.map((r) => `- ${r.id}: ${ROOM_DESCRIPTIONS[r.id]}`).join("\n")}
@@ -220,6 +248,10 @@ export function gateChoices(
       // Only when going out comes up, unless he asked.
       if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /\b(go(ing)? out|outside|date|walk|caf[eé]|coffee shop|shopping|mall|trip|picnic|beach|park|summer|sunny)\b|ออกไป|ไปเที่ยว|เดท|คาเฟ่/i.test(m))) outfit = undefined;
     }
+    else if (outfit === "bikini") {
+      // Only around water, unless he asked.
+      if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /\b(beach|pool|swim\w*|sea|ocean|island|bikini)\b|ทะเล|ว่ายน้ำ|ชายหาด/i.test(m))) outfit = undefined;
+    }
     else if (outfit === "tee") {
       // Pinafore off after going out is always fine; otherwise only for a lazy or active moment at home, unless he asked.
       if (!asked && current !== "denim" && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /\b(comfy|lazy|chill|relax\w*|chores|clean(ing)?|work ?out|exercise|stretch\w*|yoga|games?|chess)\b|ออกกำลังกาย|สบายๆ/i.test(m))) outfit = undefined;
@@ -263,6 +295,7 @@ const OUTFIT_WORDS: [WardrobeId, RegExp][] = [
   ["denim", /\b(put\w*|pull\w*|slip\w*|chang\w*|step\w*)\b(?:(?!\b(off|out)\b)[^.!?\n]){0,30}\b(pinafore|denim dress)\b(?![^.!?\n]{0,10}\boff\b)/i],
   ["tee", /\b(take|taking|slip\w*|step\w*|pull\w*|shrug\w*)\b[^.!?\n]{0,20}\b(off|out of)\b[^.!?\n]{0,15}\bpinafore\b|\bpinafore\b[^.!?\n]{0,10}\boff\b/i],
   ["sundress", /\b(put\w*|pull\w*|slip\w*|chang\w*)\b(?:(?!\b(off|out)\b)[^.!?\n]){0,30}\b(sun ?dress|summer dress)\b(?![^.!?\n]{0,10}\boff\b)/i],
+  ["bikini", /\b(chang\w*|slip\w*|put\w*)\b(?:(?!\b(off|out)\b)[^.!?\n]){0,30}\bbikini\b(?![^.!?\n]{0,10}\boff\b)/i],
   // Back into everyday clothes; "pull the sweater off" must not count.
   ["casual", /\b(put\w*|pull\w*|slip\w*|get\w*|tug\w*)\b(?:(?!\boff\b)[^.!?\n]){0,30}\b(sweater|clothes back on|dressed again|skirt back on)\b(?![^.!?\n]{0,10}\boff\b)/i],
 ];
