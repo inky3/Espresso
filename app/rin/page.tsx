@@ -7,7 +7,7 @@ import { onAuthStateChanged, signInAnonymously, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import RinStage, { SUPPORTED_EXPRESSIONS, SUPPORTED_OUTFITS, SUPPORTED_POSES, type TimeMode } from "./rin-stage";
 import { TOUCH_REACTIONS, type TouchId, type TouchKind, type TouchZone } from "@/lib/rin/touch";
-import { isNightAt, outfitArt, POSE_IDS, ROOMS, type PoseId, type RoomId } from "@/lib/rin/scene";
+import { isNightAt, outfitArt, POSE_IDS, roomFor, ROOMS, type PoseId, type RoomId } from "@/lib/rin/scene";
 import { sleepiness, type Needs } from "@/lib/rin/mind";
 
 /** *Narration* keeps its asterisks and is dim italic; her spoken words are bright gold. */
@@ -274,6 +274,7 @@ function RinPage() {
     const outfit = value || suggestedOutfit || "casual";
     setManualOutfit(value);
     setCharacterOutfit(outfit);
+    if (!roomLocked) setRoom((current) => roomFor(outfit, current) ?? current);
     hop(0.7);
     if (!user) return;
     const token = await user.getIdToken();
