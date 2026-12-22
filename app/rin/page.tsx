@@ -6,14 +6,15 @@ import type { FormEvent } from "react";
 import { onAuthStateChanged, signInAnonymously, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import RinStage, { SUPPORTED_EXPRESSIONS, SUPPORTED_OUTFITS, SUPPORTED_POSES, type TimeMode } from "./rin-stage";
-import { isNightAt, POSE_IDS, ROOMS, type PoseId, type RoomId } from "@/lib/rin/scene";
+import { TOUCH_REACTIONS, type TouchId, type TouchKind, type TouchZone } from "@/lib/rin/touch";
+import { isNightAt, outfitArt, POSE_IDS, ROOMS, type PoseId, type RoomId } from "@/lib/rin/scene";
 import { sleepiness, type Needs } from "@/lib/rin/mind";
 
 /** Roleplay styling: *narration* is shown dimmer and in italics; everything else is Rin speaking. */
 function renderMessage(content: string) {
   return content.split(/(\*[^*\n]+\*)/g).map((part, index) =>
     part.length > 2 && part.startsWith("*") && part.endsWith("*")
-      ? <span key={index} className="italic text-zinc-400">{part.slice(1, -1)}</span>
+      ? <span key={index} className="italic text-zinc-400 max-lg:text-zinc-300">{part.slice(1, -1)}</span>
       : part,
   );
 }
@@ -61,7 +62,9 @@ function RinPage() {
   // What she'd actually be wearing right now, context-wise -- shown as a hint even while locked.
   const [suggestedOutfit, setSuggestedOutfit] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(true);
+  // What she says at once when he touches her.
+  const [touchLine, setTouchLine] = useState("");
   const [timeMode, setTimeMode] = useState<TimeMode>("auto");
   // Which AI model speaks as Rin.
   const [mind, setMind] = useState(() => { try { return window.localStorage.getItem("rin-mind") || ""; } catch { return ""; } });
@@ -124,12 +127,13 @@ function RinPage() {
 
   useEffect(() => {
     conversationEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, sending]);
+  }, [messages, sending, chatOpen, touchLine]);
 
   useEffect(() => () => {
     hopTimersRef.current.forEach(clearTimeout);
     if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current);
     if (poseTimerRef.current) clearTimeout(poseTimerRef.current);
+    if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
   }, []);
 
   // A strong pose is a moment: show it briefly, then relax back to the normal stance.
@@ -186,6 +190,35 @@ function RinPage() {
     at(delay + 50, finishReveal);
   };
 
+  // Touching her: she reacts at once, and her next reply knows about it.
+  const touchesRef = useRef<TouchId[]>([]);
+  const touchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const calmFaceRef = useRef<string | null>(null);
+  // Back to the face she had before, unless he picked another one meanwhile.
+  const endTouch = () => {
+    if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+    const calm = calmFaceRef.current;
+    calmFaceRef.current = null;
+    setTouchLine("");
+    if (calm && !manualRef.current.expression) setCharacterExpression(calm);
+  };
+  const onTouch = (zone: TouchZone, kind: TouchKind) => {
+    // Her words come first: no reactions over a reply that is on its way or being typed out.
+    if (sending || revealingRef.current) return;
+    const id: TouchId = `${kind}-${zone}`;
+    const { face, pose: touchPose, lines } = TOUCH_REACTIONS[id];
+    if (touchesRef.current.at(-1) !== id) touchesRef.current = [...touchesRef.current, id].slice(-4);
+    setTouchLine((current) => { const fresh = lines.filter((line) => line !== current); return fresh[Math.floor(Math.random() * fresh.length)]; });
+    if (!manualExpression) {
+      calmFaceRef.current ??= characterExpression;
+      setCharacterExpression(face === "teasing" ? `teasing-${1 + Math.floor(Math.random() * 3)}` : face);
+    }
+    if (touchPose) strikePose(touchPose);
+    else setPose(null);
+    hop(kind === "tap" ? 0.5 : 0.3);
+    if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+    touchTimerRef.current = setTimeout(endTouch, 5000);
+  };
   const greetedRef = useRef(false);
 
   const currentScene = () => ({
@@ -391,6 +424,8 @@ function RinPage() {
     const nextMessages = [...messages, { role: "user" as const, content: text }];
     setMessages(nextMessages);
     setSending(true);
+    endTouch();
+    const touches = touchesRef.current;
     try {
       finishReveal();
       const sentAt = Date.now();
@@ -404,7 +439,7 @@ function RinPage() {
           ...(roleplayRef.current ? { roleplay: roleplayRef.current } : {}),
           messages: nextMessages.slice(-20),
           mind,
-          scene: currentScene(),
+          scene: { ...currentScene(), touches },
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -412,6 +447,7 @@ function RinPage() {
       if (typeof data.text !== "string" || !data.text.trim()) throw new Error("Rin returned an empty response.");
       // A beat to "think" before answering, so instant replies don't snap.
       await new Promise((resolve) => setTimeout(resolve, Math.max(0, 900 - (Date.now() - sentAt))));
+      touchesRef.current = [];
       deliver(data);
     } catch (err) {
       setChatError(err instanceof Error ? err.message : "Message could not be sent.");
@@ -531,7 +567,7 @@ function RinPage() {
           </header>
 
           <div className="grid flex-1 grid-cols-1 gap-4 py-4 lg:min-h-[calc(100dvh-110px)] lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)] lg:gap-6 lg:py-6">
-            <section className={`relative isolate flex min-h-[calc(100dvh-112px)] flex-col overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#111115] lg:min-h-0 ${mobileChatOpen ? "max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:z-20 max-lg:h-[45dvh] max-lg:min-h-0 max-lg:rounded-t-none" : ""}`}>
+            <section className={`relative isolate flex min-h-[calc(100dvh-112px)] flex-col overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#111115] lg:min-h-0`}>
               <div className="absolute inset-0 overflow-hidden bg-[#140c08]">
                 <RinStage
                   room={room}
@@ -542,36 +578,36 @@ function RinPage() {
                   pose={manualPose ?? (sending ? "chin" : pose)}
                   hopSignal={hopSignal}
                   timeMode={timeMode}
+                  onTouch={onTouch}
                 />
                 <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(10,9,9,0.34)_0%,transparent_34%,transparent_76%,rgba(10,9,9,0.18)_100%),linear-gradient(0deg,rgba(8,8,9,0.78)_0%,transparent_38%,rgba(8,8,9,0.08)_100%)]" />
               </div>
               <div className="pointer-events-none absolute right-4 top-4 z-10 flex flex-col items-end gap-1.5">
                 <div className="rounded-full border border-white/10 bg-black/60 px-3 py-1 text-[10px] text-zinc-300 backdrop-blur-sm">
-                  Wearing: {SUPPORTED_OUTFITS.find((o) => o.id === characterOutfit)?.label ?? characterOutfit}
+                  Wearing: {SUPPORTED_OUTFITS.find((o) => o.id === outfitArt(characterOutfit))?.label ?? characterOutfit}
                 </div>
                 <div className="rounded-full border border-white/10 bg-black/60 px-3 py-1 text-[10px] text-zinc-300 backdrop-blur-sm">
                   Feeling: {SUPPORTED_EXPRESSIONS.find((e) => e.id === characterExpression)?.label ?? characterExpression}
                 </div>
               </div>
-              <div className="relative z-10 flex flex-col gap-3 px-5 pt-5 sm:flex-row sm:items-start sm:justify-between sm:px-7 sm:pt-7">
+              <div className="pointer-events-none relative z-10 flex flex-col gap-3 px-5 pt-5 sm:flex-row sm:items-start sm:justify-between sm:px-7 sm:pt-7">
                 <div>
                   <p className="font-mono text-[9px] uppercase tracking-[0.28em] text-zinc-500">Your companion</p>
                   <h1 className="mt-1 text-2xl font-light tracking-tight sm:text-3xl">Rin</h1>
                 </div>
               </div>
-              <div className="relative z-10 mt-auto bg-gradient-to-t from-[#0b0c0f] via-[#0b0c0f]/90 to-transparent px-5 pb-5 pt-24 sm:px-7 sm:pb-7">
+              <div className="pointer-events-none relative z-10 mt-auto hidden bg-gradient-to-t lg:block from-[#0b0c0f] via-[#0b0c0f]/90 to-transparent px-5 pb-5 pt-24 sm:px-7 sm:pb-7">
                 <p className="max-w-md text-sm font-light leading-relaxed text-zinc-300 sm:text-base">“There you are. Take your time — we don't have to rush.”</p>
                 <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.2em] text-zinc-600">Character preview · Initial presentation</p>
               </div>
             </section>
 
-            <aside className={`fixed inset-x-3 bottom-3 z-30 flex flex-col overflow-hidden rounded-[24px] border border-white/[0.12] bg-[#101013]/[0.98] p-4 shadow-[0_-12px_60px_rgba(0,0,0,0.45)] backdrop-blur-xl transition-[height] duration-300 lg:static lg:z-auto lg:h-auto lg:max-h-[calc(100dvh-140px)] lg:min-h-0 lg:rounded-[28px] lg:p-7 lg:shadow-none lg:backdrop-blur-none ${mobileChatOpen ? "h-[calc(55dvh-20px)]" : "h-[72px]"}`}>
-              <div className="flex items-center gap-3">
-              <button type="button" onClick={() => setMobileChatOpen((open) => !open)} className="flex min-h-8 flex-1 items-center justify-between text-left lg:pointer-events-none">
-                <span className="font-mono text-[9px] uppercase tracking-[0.25em] text-zinc-400">Conversation <span className="ml-2 text-zinc-600 lg:hidden">{mobileChatOpen ? "Close" : "Open chat"}</span></span>
-                <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-[#c6a45b]" /><span className="text-zinc-500 lg:hidden">{mobileChatOpen ? "⌄" : "⌃"}</span></span>
-              </button>
-              <div className={`${mobileChatOpen ? "flex" : "hidden"} gap-2 lg:flex`}>
+            {/* On a phone the chat floats over her as bubbles; the gaps let touches through to her. */}
+            <aside className={`pointer-events-none fixed inset-x-3 bottom-3 z-30 flex flex-col gap-2 *:pointer-events-auto lg:pointer-events-auto lg:static lg:z-auto lg:max-h-[calc(100dvh-140px)] lg:min-h-0 lg:gap-0 lg:overflow-hidden lg:rounded-[28px] lg:border lg:border-white/[0.12] lg:bg-[#101013]/[0.98] lg:p-7 ${chatOpen ? "max-lg:h-[56dvh]" : ""}`}>
+              <div className="flex items-center justify-end gap-2 max-lg:order-1 max-lg:pointer-events-none! max-lg:*:pointer-events-auto lg:justify-between">
+              <button type="button" onClick={() => setChatOpen((open) => !open)} aria-expanded={chatOpen} className="mr-auto rounded-full border border-[#c6a45b]/40 bg-black/70 px-4 py-1.5 text-[11px] text-[#d5bd88] backdrop-blur-md lg:hidden">{chatOpen ? "Hide" : "Show chat"}</button>
+              <span className="hidden font-mono text-[9px] uppercase tracking-[0.25em] text-zinc-400 lg:block">Conversation</span>
+              <div className={`${chatOpen ? "flex" : "hidden"} gap-2 max-lg:*:bg-black/70 max-lg:*:backdrop-blur-md lg:flex`}>
                 {roleplay ? (
                   <button type="button" onClick={endRoleplay} disabled={sending} title={roleplay} className="rounded-full border px-3 py-1.5 text-[10px] transition-colors disabled:opacity-50 border-[#c6a45b]/40 text-[#d5bd88] hover:border-[#c6a45b]">Roleplay · End</button>
                 ) : (
@@ -582,7 +618,7 @@ function RinPage() {
               </div>
               </div>
               {statsOpen && needs && (
-                <div className={`${mobileChatOpen ? "grid" : "hidden"} mt-3 grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-white/[0.07] bg-black/20 p-3 lg:grid`}>
+                <div className={`${chatOpen ? "grid" : "hidden"} grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-white/[0.07] bg-black/20 p-3 max-lg:bg-black/75 max-lg:backdrop-blur-md lg:mt-3 lg:grid`}>
                   {(() => { const s = needs.shower?.date === localDate() ? needs.shower : null; return (
                     <div className="col-span-2 flex gap-3 font-mono text-[9px] uppercase tracking-[0.15em] text-zinc-500">
                       <span>Morning shower {s?.morning ? "✓" : "✗"}</span><span>Night shower {s?.night ? "✓" : "✗"}</span>
@@ -606,7 +642,7 @@ function RinPage() {
                 </div>
               )}
               {sceneDraft !== null && (
-                <div className={`${mobileChatOpen ? "flex" : "hidden"} mt-3 flex-col gap-2 lg:flex`}>
+                <div className={`${chatOpen ? "flex" : "hidden"} flex-col gap-2 max-lg:rounded-xl max-lg:bg-black/75 max-lg:p-2 max-lg:backdrop-blur-md lg:mt-3 lg:flex`}>
                   <textarea value={sceneDraft} onChange={(e) => setSceneDraft(e.target.value)} rows={4} maxLength={1500} placeholder="Set the scene: where you are, who you both are, what's happening. e.g. We're on a beach holiday in Phuket at sunset, you're my girlfriend and we just checked into the hotel." className="w-full resize-none rounded-xl border border-white/10 bg-black/30 p-3 text-sm text-zinc-200 outline-none placeholder:text-zinc-600 focus:border-[#c6a45b]/40" />
                   <div className="flex justify-end gap-2">
                     <button type="button" onClick={() => setSceneDraft(null)} className="rounded-full border px-3 py-1.5 text-[10px] transition-colors disabled:opacity-50 border-white/10 text-zinc-400 hover:text-white">Cancel</button>
@@ -614,16 +650,16 @@ function RinPage() {
                   </div>
                 </div>
               )}
-              <div className={`${mobileChatOpen ? "flex" : "hidden"} my-5 min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1 lg:flex`} aria-live="polite">
+              <div className={`${chatOpen ? "flex" : "hidden"} min-h-0 flex-1 flex-col gap-3 overflow-y-auto max-lg:pointer-events-none! max-lg:mask-[linear-gradient(to_bottom,transparent,black_28px)] max-lg:pt-7 max-lg:*:first:mt-auto max-lg:*:*:pointer-events-auto lg:my-5 lg:flex lg:gap-4 lg:pr-1`} aria-live="polite">
                 {messages.length === 0 ? (
-                  <div className="flex h-full min-h-[180px] flex-col items-center justify-center text-center">
+                  <div className="flex h-full min-h-[180px] flex-col max-lg:hidden items-center justify-center text-center">
                     <div className="mb-4 grid h-11 w-11 place-items-center rounded-full border border-[#c6a45b]/20 bg-[#c6a45b]/[0.06] text-lg font-light text-[#d5bd88]">R</div>
                     <h2 className="text-base font-light text-zinc-200">Hey. I'm here.</h2>
                     <p className="mt-2 max-w-xs text-xs leading-6 text-zinc-500">Tell me what's on your mind. We can talk, plan, or figure something out together.</p>
                   </div>
                 ) : messages.map((message, index) => (
                   <div key={index} className={message.role === "user" ? "flex justify-end" : "flex justify-start"}>
-                    <div className={message.role === "user" ? "max-w-[88%] rounded-2xl rounded-br-md bg-[#c6a45b]/15 px-4 py-3 text-sm leading-6 text-zinc-100" : "max-w-[92%] rounded-2xl rounded-bl-md border border-white/[0.07] bg-white/[0.035] px-4 py-3 whitespace-pre-wrap text-sm leading-6 text-zinc-200"}>
+                    <div className={message.role === "user" ? "max-w-[88%] rounded-2xl rounded-br-md bg-[#c6a45b]/15 px-4 py-3 text-sm leading-6 text-zinc-100 max-lg:bg-[#4a3b1c]/85 max-lg:backdrop-blur-md" : "max-w-[92%] rounded-2xl rounded-bl-md border border-white/[0.07] bg-white/[0.035] px-4 py-3 whitespace-pre-wrap text-sm leading-6 text-zinc-200 max-lg:bg-[#121014]/80 max-lg:backdrop-blur-md"}>
                       {renderMessage(message.content)}
                       {message.role === "assistant" && message.content && (
                         <div className="mt-1.5 flex gap-0.5" aria-label="Rate this reply">
@@ -635,15 +671,16 @@ function RinPage() {
                     </div>
                   </div>
                 ))}
-                {sending && <div className="flex justify-start"><div className="rounded-2xl border border-white/[0.07] bg-white/[0.035] px-4 py-3 text-xs text-zinc-500">Rin is thinking…</div></div>}
+                {sending && <div className="flex justify-start"><div className="rounded-2xl border border-white/[0.07] bg-white/[0.035] px-4 py-3 text-xs text-zinc-500 max-lg:bg-[#121014]/80 max-lg:text-zinc-300">Rin is thinking…</div></div>}
                 <div ref={conversationEndRef} />
               </div>
-              {chatError && <p role="alert" className={`${mobileChatOpen ? "block" : "hidden"} mb-3 text-xs leading-5 text-red-400 lg:block`}>{chatError}</p>}
-              <form onSubmit={sendMessage} className={`${mobileChatOpen ? "flex" : "hidden"} items-end gap-2 rounded-2xl border border-white/10 bg-black/30 p-2 focus-within:border-[#c6a45b]/40 lg:flex`}>
-                <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && !window.matchMedia("(pointer: coarse)").matches) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} enterKeyHint="enter" rows={1} maxLength={8000} placeholder="Say something to Rin…" aria-label="Message Rin" className="max-h-32 min-h-11 flex-1 resize-y bg-transparent px-3 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-600" />
+              {touchLine && <p role="status" className="self-center rounded-2xl border border-[#c6a45b]/30 bg-[#121014]/85 px-4 py-2.5 text-center text-sm leading-6 text-zinc-100 backdrop-blur-md lg:mb-3">{renderMessage(touchLine)}</p>}
+              {chatError && <p role="alert" className="text-xs leading-5 text-red-400 max-lg:rounded-xl max-lg:bg-black/75 max-lg:px-3 max-lg:py-2 lg:mb-3">{chatError}</p>}
+              <form onSubmit={sendMessage} className="flex items-end gap-2 rounded-2xl border border-white/10 bg-black/30 p-2 focus-within:border-[#c6a45b]/40 max-lg:order-2 max-lg:bg-[#101013]/85 max-lg:backdrop-blur-md">
+                <textarea value={draft} onFocus={() => setChatOpen(true)} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && !window.matchMedia("(pointer: coarse)").matches) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} enterKeyHint="enter" rows={1} maxLength={8000} placeholder="Say something to Rin…" aria-label="Message Rin" className="max-h-32 min-h-11 flex-1 resize-y bg-transparent px-3 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-600" />
                 <button type="submit" disabled={!draft.trim() || sending} className="mb-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#c6a45b] text-black transition-opacity hover:opacity-90 disabled:opacity-30" aria-label="Send message">↑</button>
               </form>
-              <p className={`${mobileChatOpen ? "block" : "hidden"} mt-3 text-center font-mono text-[9px] uppercase tracking-[0.17em] text-zinc-700 lg:block`}>Private · Session-bound · Lockable</p>
+              <p className="mt-3 hidden text-center font-mono text-[9px] uppercase tracking-[0.17em] text-zinc-700 lg:block">Private · Session-bound · Lockable</p>
             </aside>
           </div>
         </div>

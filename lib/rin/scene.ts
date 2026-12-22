@@ -4,6 +4,8 @@
  * replies match what the user actually sees.
  */
 
+import { isTouchId, TOUCH_REACTIONS } from "./touch";
+
 export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shirt" | "afterdark" | "afterdarkoff" | "pajamas" | "pajamasopen" | "towel" | "apron" | "maid" | "bartender" | "shower" | "santa" | "giftwrap" | "reindeer" | "denim" | "tee" | "sundress" | "bikini" | "wetshirt";
 export const ROOMS = [
   { id: "kitchen", label: "Kitchen" },
@@ -155,7 +157,7 @@ HE JUST ASKED YOU TO CHANGE${before ? ` out of ${name(before)}` : ""} into ${nam
 /** Builds the scene note for Rin's system prompt. Unknown values are ignored. */
 export function describeScene(scene: unknown): string | null {
   if (!scene || typeof scene !== "object") return null;
-  const { outfit, room, time, outfitLocked, roomLocked } = scene as Record<string, unknown>;
+  const { outfit, room, time, outfitLocked, roomLocked, touches } = scene as Record<string, unknown>;
   const lines: string[] = [];
   if (typeof outfit === "string" && outfit.length <= 32) {
     lines.push(`You are wearing ${OUTFIT_DESCRIPTIONS[outfitArt(outfit)]}.`);
@@ -169,6 +171,10 @@ export function describeScene(scene: unknown): string | null {
   }
   if (time === "day" || time === "night") {
     lines.push(time === "day" ? "It is daytime, with soft sunlight." : "It is night, with warm lights around you.");
+  }
+  const touched = Array.isArray(touches) ? touches.filter(isTouchId).slice(-4) : [];
+  if (touched.length) {
+    lines.push(`Just before this message he touched you, for real, on screen: he ${touched.map((id) => TOUCH_REACTIONS[id].told).join("; then he ")}. It is still on your skin: let it show in this reply in your own way, without listing it.`);
   }
   if (!lines.length) return null;
   const wardrobe = WARDROBE.map((id) => `- ${id}: ${WARDROBE_NOTES[id]}`).join("\n");

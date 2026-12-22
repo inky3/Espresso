@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- layered, pre-optimised sprites need plain <img> stacking */
 
 import { useEffect, useRef, useState } from "react";
+import { zoneAt, type TouchKind, type TouchZone } from "@/lib/rin/touch";
 import { isNightAt, outfitArt, ROOMS, type OutfitArt, type PoseId, type RoomId } from "@/lib/rin/scene";
 
 /**
@@ -279,6 +280,7 @@ export default function RinStage({
   timeMode,
   speaking = false,
   listening = false,
+  onTouch,
 }: {
   room?: RoomId;
   outfit: string;
@@ -292,6 +294,8 @@ export default function RinStage({
   speaking?: boolean;
   /** True while the user is typing: a slight, attentive head tilt. */
   listening?: boolean;
+  /** He tapped her, or brushed his finger over her. */
+  onTouch?: (zone: TouchZone, kind: TouchKind) => void;
 }) {
   const hopRef = useRef<HTMLDivElement>(null);
   const [autoNight, setAutoNight] = useState(() => isNightNow());
@@ -378,6 +382,37 @@ export default function RinStage({
   const changeFrame = change ? frame ?? change.hold : null;
   const active = changeFrame ?? sprite.key;
   const sprites = [...new Set([...outfitSprites(art), ...(change ? [change.hold, ...changeFrames(change.from, change.to)] : [])])];
+
+  const strokeRef = useRef<{ x: number; y: number; at: number; length: number; zones: TouchZone[]; brushedAt: number } | null>(null);
+  const zoneUnder = (event: React.PointerEvent) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    return zoneAt((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height, pose === "hands" || pose === "cheer");
+  };
+  const startStroke = (event: React.PointerEvent) => {
+    const zone = zoneUnder(event);
+    // Not while she is changing: the body map does not fit those pictures.
+    if (!zone || change || !event.isPrimary) return;
+    strokeRef.current = { x: event.clientX, y: event.clientY, at: performance.now(), length: 0, zones: [zone], brushedAt: 0 };
+  };
+  const moveStroke = (event: React.PointerEvent) => {
+    const stroke = strokeRef.current;
+    if (!stroke || change) return;
+    stroke.length += Math.hypot(event.clientX - stroke.x, event.clientY - stroke.y);
+    stroke.x = event.clientX;
+    stroke.y = event.clientY;
+    const zone = zoneUnder(event);
+    if (zone) stroke.zones.push(zone);
+    if (stroke.length < 90 || (stroke.brushedAt && performance.now() - stroke.brushedAt < 3500)) return;
+    // The part he spent most of this stroke on.
+    const most = stroke.zones.reduce((best, z) => (stroke.zones.filter((o) => o === z).length > stroke.zones.filter((o) => o === best).length ? z : best));
+    onTouch?.(most, "brush");
+    Object.assign(stroke, { length: 0, zones: [most], brushedAt: performance.now() });
+  };
+  const endStroke = () => {
+    const stroke = strokeRef.current;
+    strokeRef.current = null;
+    if (stroke && !stroke.brushedAt && stroke.length < 14 && performance.now() - stroke.at < 600) onTouch?.(stroke.zones[0], "tap");
+  };
   const missingThinking = !changeFrame && sprite.missingThinking;
   const poseArt = Boolean(changeFrame) || sprite.poseArt;
   const lightTransform = reducedMotion || poseArt ? "none"
@@ -408,7 +443,16 @@ export default function RinStage({
 
       {/* Rin */}
       <div className="pointer-events-none absolute inset-x-0 bottom-[-5%] top-[4%] flex justify-center">
-        <div ref={hopRef} className="relative h-full origin-bottom" style={{ aspectRatio: "633 / 1024" }}>
+        <div
+          ref={hopRef}
+          className="pointer-events-auto relative h-full origin-bottom touch-none"
+          style={{ aspectRatio: "633 / 1024" }}
+          onContextMenu={(event) => event.preventDefault()}
+          onPointerDown={startStroke}
+          onPointerMove={moveStroke}
+          onPointerUp={endStroke}
+          onPointerCancel={() => { strokeRef.current = null; }}
+        >
           <div className="absolute inset-0 origin-bottom transition-transform duration-500 ease-out" style={{ transform: lightTransform }}>
             <div className={`absolute inset-0 origin-bottom ${speaking ? "rin-speaking" : ""}`}>
               <div className="rin-breathe absolute inset-0 origin-bottom">
