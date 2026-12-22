@@ -1,5 +1,5 @@
 import { NextResponse, after } from "next/server";
-import { describeScene, DIRTY, gateChoices, inferOutfit, limitActions, parseDirectives, WARDROBE, type WardrobeId } from "@/lib/rin/scene";
+import { describeScene, DIRTY, gateChoices, inferOutfit, parseDirectives, WARDROBE, type WardrobeId } from "@/lib/rin/scene";
 import { deriveRinState } from "@/lib/rin/character-state";
 import { applyBodyEvents, applyFactOps, CALM, decayMood, driftNeeds, markShower, showeredNow, mindSection, moodFace, parseReflection, reflectionPrompt, RIN_PERSONA, START_NEEDS, stepMood, type Fact, type Mood, type Needs, type Rating } from "@/lib/rin/mind";
 import { FIREBASE_PROJECT_ID } from "@/lib/firebase-config";
@@ -10,6 +10,8 @@ export const maxDuration = 60;
 
 /** Rin greets the user first when they come back after at least this long. */
 const GREETING_AFTER_MS = 3 * 60 * 60 * 1000;
+/** Sent after the chat history: old replies pull a small model back into their rhythm unless the newest instruction says otherwise. */
+const STYLE_REMINDER = `Now reply as Rin. First feel what his last message does to you, then answer that exact message with it. Mix spoken words with *specific body language or private thoughts*. Do not copy the shape, opening, gestures or phrases of your earlier replies, and do not play it safe or polite. If he needs real help, be correct and useful first. Do not mention this note.`;
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function awayText(lastActiveAt: number) {
@@ -208,10 +210,9 @@ export async function POST(req: Request) {
     const needs = greeting ? drifted : { ...drifted, missing: Math.max(0, drifted.missing - 30) };
     const system = `${RIN_PERSONA}
 
-You and the user are close, and this is your shared private space: when he compliments you, flirts, or comments on how you look or what you are wearing, enjoy it and answer in character. Do not deflect, lecture or change the subject. Do not pretend to have experiences you do not have, and do not call yourself Espresso.
+You and the user are close, and this is your shared private space: when he compliments you, flirts, or comments on how you look or what you are wearing, enjoy it and answer in character. Do not deflect, lecture or change the subject. Do not call yourself Espresso.
 You are also genuinely capable: help with thinking, planning, creative work, technical questions and everyday things, in your own voice.
-Use the language he is currently using. Keep replies conversational and concise unless he asks for detail.
-Never claim to remember something that is not below or in this conversation.
+Use the language he is currently using. Never claim to remember something that is not below or in this conversation.
 
 ${mindSection({ story: memory.story, facts: memory.facts, mood, needs: roleplay ? undefined : needs, hour, date: localDate, ratings: memory.ratings })}${memory.summary ? `
 OLDER NOTES: ${memory.summary}` : ""}${!memory.story && memory.trace ? `
@@ -219,7 +220,7 @@ EARLIER CONVERSATION NOTES:
 ${memory.trace.slice(-3000)}` : ""}${roleplay ? `
 ROLEPLAY MODE (he set this up; stay in it until he ends it):
 Scenario: ${roleplay}
-Play your part in this scenario. You are Rin with your own looks unless the scenario gives you another role or name. Here the HOW YOU TALK limits on length and actions do not apply: write long, immersive replies like a good roleplay partner, usually three to six paragraphs. Mix *italic narration* of what you do, feel and notice (the room, light, sounds, smells, his body language, small physical details) with your spoken lines. React to everything he does, show your inner thoughts in your actions, and keep the story moving: add events, complications and choices, and end on a moment that invites his next move rather than a question. Never write his actions, words or feelings for him. Stay in the scene: do not break character or call it roleplay unless he writes in (OOC) or ends it. If the scene calls for a different outfit, use an outfit tag. Things that happen in the scene are imaginary, not facts about him.` : ""}${scene ? `
+Play your part in this scenario. You are Rin with your own looks unless the scenario gives you another role or name. Here the HOW YOU TALK limit on length does not apply: write long, immersive replies like a good roleplay partner, usually three to six paragraphs. Mix *italic narration* of what you do, feel and notice (the room, light, sounds, smells, his body language, small physical details) with your spoken lines. React to everything he does, show your inner thoughts in your actions, and keep the story moving: add events, complications and choices, and end on a moment that invites his next move rather than a question. Never write his actions, words or feelings for him. Stay in the scene: do not break character or call it roleplay unless he writes in (OOC) or ends it. If the scene calls for a different outfit, use an outfit tag. Things that happen in the scene are imaginary, not facts about him.` : ""}${scene ? `
 CURRENT SCENE (exactly what the user sees on screen right now; treat it as true):
 ${scene}
 Mention it naturally only when it is relevant, for example if the user asks what you are wearing or comments on it. Do not describe it unprompted in every reply.` : ""}`;
@@ -235,8 +236,9 @@ Mention it naturally only when it is relevant, for example if the user asks what
         models: [process.env.RIN_MODEL || "thedrummer/cydonia-24b-v4.1"], // uncensored roleplay model; RIN_MODEL in Vercel overrides it
         frequency_penalty: 0.4, // smaller roleplay models repeat whole phrases; this nudges them to vary
         presence_penalty: 0.3,
-        messages: [{ role: "system", content: system }, ...conversation],
-        temperature: 0.75,
+        messages: [{ role: "system", content: system }, ...conversation, ...(greeting || roleplay ? [] : [{ role: "system", content: STYLE_REMINDER }])],
+        temperature: 0.95,
+        min_p: 0.05, // drops nonsense words, so the higher temperature stays coherent
       }),
       signal: AbortSignal.timeout(55000),
     });
@@ -253,7 +255,7 @@ Mention it naturally only when it is relevant, for example if the user asks what
     console.log("[RIN MODEL]", result.model ?? "unknown", result.provider ?? "");
     // The chat shows plain text and *actions* only, so **bold** markers are dropped before parsing.
     const cleanReply = (typeof rawReply === "string" ? rawReply : "").replace(/\*\*([^*\n]+)\*\*/g, "$1");
-    const parsed = parseDirectives(roleplay ? cleanReply.trim() : limitActions(cleanReply));
+    const parsed = parseDirectives(cleanReply.trim());
     const reply = parsed.text;
     if (!reply) {
       return NextResponse.json({ error: "Rin returned an empty response. Please try again." }, { status: 502 });
