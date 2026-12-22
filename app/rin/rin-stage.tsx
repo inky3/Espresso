@@ -84,7 +84,11 @@ const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>>
   bartender: twoStep("bartender"),
   maid: twoStep("maid"),
   towel: twoStep("towel"),
-  pajamas: twoStep("pajamas"),
+  pajamas: {
+    off: ["undo-1", "undo-2", "undo-3", "undo-4", "undo-5", "undo-6", "undo-7", "undo-8"].map((f) => `pajamas-pose-${f}`),
+    // wear-1 to wear-4 (the shorts) are still to be drawn.
+    on: ["wear-5", "wear-6", "wear-7", "wear-8", "wear-9", "done"].map((f) => `pajamas-pose-${f}`),
+  },
   afterdark: twoStep("afterdark"),
   santa: {
     off: ["hat-off", "sweater-1", "sweater-2", "sweater-3", "skirt-1", "skirt-2", "skirt-3", "skirt-4"].map((f) => `santa-pose-${f}`),
