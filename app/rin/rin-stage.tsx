@@ -37,6 +37,7 @@ const AVAILABLE_FACES: Record<OutfitArt, FaceArt[]> = {
   reindeer: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   denim: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   tee: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
+  sundress: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
 };
 
 /** Strong-moment poses that exist for each outfit: /rin/sprite/<outfit>-pose-<pose>.webp */
@@ -60,6 +61,7 @@ const AVAILABLE_POSES: Record<OutfitArt, PoseId[]> = {
   reindeer: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   denim: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
   tee: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
+  sundress: ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3"],
 };
 
 /** Changing clothes: sprites played when she takes this outfit off, and when she puts it on. */
@@ -82,6 +84,10 @@ const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>>
   santa: twoStep("santa"),
   giftwrap: twoStep("giftwrap"),
   reindeer: twoStep("reindeer"),
+  sundress: {
+    off: ["dress-1", "dress-2", "dress-3", "dress-4", "dress-5", "dress-6"].map((f) => `sundress-pose-${f}`),
+    on: ["wear-1", "wear-2", "wear-3", "wear-4", "wear-5", "wear-6", "dress-on-1", "dress-on-2"].map((f) => `sundress-pose-${f}`),
+  },
   tee: { off: SHIRT, on: [...SHIRT.toReversed(), "tee-pose-shirt-on-1", "tee-pose-shirt-on-2"] },
   // To or from any other outfit the pinafore and the shirt both change, so only the key moments play.
   denim: {
@@ -96,8 +102,8 @@ export function changeFrames(from: OutfitArt, to: OutfitArt): string[] {
   if (from === "tee" && to === "denim") return [...SKIRT.toReversed(), ...STRAPS.toReversed(), ...DENIM_DONE];
   return [...(CHANGE_FRAMES[from]?.off ?? []), ...(CHANGE_FRAMES[to]?.on ?? [])];
 }
-/** Outfits with only two frames hold each one longer; the detailed ones play like an animation. */
-const frameMs = (key: string) => (key.includes("-pose-change-") ? 750 : key.endsWith("-on-2") ? 700 : 350);
+/** She takes her time. Outfits with only two frames, and the last look when she is done, hold longer. */
+const frameMs = (key: string) => (key.includes("-pose-change-") || key.endsWith("-on-2") ? 1000 : 650);
 
 /** Every face and pose of one outfit; only the outfit she wears is loaded. */
 const outfitSprites = (outfit: OutfitArt) => [
@@ -130,6 +136,7 @@ export const SUPPORTED_OUTFITS = [
   { id: "pajamasopen", label: "Pajamas · unbuttoned" },
   { id: "denim", label: "Going out (denim pinafore)" },
   { id: "tee", label: "T-shirt & shorts" },
+  { id: "sundress", label: "Summer (sundress)" },
   { id: "santa", label: "Christmas (cozy knit)" },
   { id: "giftwrap", label: "Christmas (gift wrap)" },
   { id: "reindeer", label: "Christmas (reindeer)" },
@@ -398,7 +405,6 @@ export default function RinStage({
                   className="absolute inset-0 h-full w-full select-none object-contain object-bottom transition-[opacity,filter] duration-200 ease-out"
                   style={{
                     opacity: key === active ? 1 : 0,
-                    ...(changeFrame ? { transitionDuration: "90ms" } : {}),
                     filter: night
                       ? "brightness(0.8) sepia(0.32) saturate(1.12) hue-rotate(-6deg) drop-shadow(0 18px 30px rgba(0,0,0,0.35))"
                       : "brightness(1) sepia(0.08) saturate(1.04) drop-shadow(0 18px 30px rgba(0,0,0,0.22))",
