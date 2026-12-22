@@ -36,7 +36,7 @@ const AVAILABLE_FACES: Record<OutfitArt, FaceArt[]> = {
   giftwrap: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   reindeer: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
   denim: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
-  tee: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
+  tee: ["neutral", "happy", "thinking", "angry", "depressed", "embarrassed", "flustered", "flustered-teasing", "frustrated", "sad", "sleepy", "teasing-1", "teasing-2", "teasing-3", "tired", "unintended-teasing", "worried"],
 };
 
 /** Strong-moment poses that exist for each outfit: /rin/sprite/<outfit>-pose-<pose>.webp */
@@ -99,11 +99,18 @@ export function changeFrames(from: OutfitArt, to: OutfitArt): string[] {
 /** Outfits with only two frames hold each one longer; the detailed ones play like an animation. */
 const frameMs = (key: string) => (key.includes("-pose-change-") ? 750 : key.endsWith("-on-2") ? 700 : 350);
 
-const SPRITES = [...new Set((Object.keys(AVAILABLE_FACES) as OutfitArt[]).flatMap((outfit) => [
+/** Every face and pose of one outfit; only the outfit she wears is loaded. */
+const outfitSprites = (outfit: OutfitArt) => [
   ...AVAILABLE_FACES[outfit].map((face) => `${outfit}-${face}`),
   ...AVAILABLE_POSES[outfit].map((pose) => `${outfit}-pose-${pose}`),
-  ...(CHANGE_FRAMES[outfit]?.off ?? []), ...(CHANGE_FRAMES[outfit]?.on ?? []),
-]).concat(STRAPS, SKIRT))];
+];
+const spriteUrl = (key: string) => `/rin/sprite/${key}.webp`;
+/** Resolves once a sprite can be shown; a missing or slow picture never blocks the change for long. */
+function loadSprite(key: string) {
+  const image = new Image();
+  image.src = spriteUrl(key);
+  return Promise.race([image.decode().catch(() => {}), new Promise<void>((done) => setTimeout(done, 8000))]);
+}
 /** Horizontal focus per room, so the open floor sits behind Rin. */
 const ROOM_FOCUS: Record<RoomId, string> = { kitchen: "44% 50%", bedroom: "47% 50%" };
 
@@ -221,9 +228,7 @@ export function spriteFor(outfit: string, expression: string, pose?: PoseId | nu
       ? { "teasing-1": "teasing", worried: "sad", embarrassed: "flustered-teasing" }
       : o === "hoodie"
         ? { worried: "sad", embarrassed: "flustered-teasing" }
-        : o === "tee"
-          ? { "flustered-teasing": "embarrassed" }
-          : {};
+        : {};
   // Follow the fallback chain (e.g. flustered → embarrassed → flustered-teasing) until a face exists.
   const fallbacks: Partial<Record<FaceArt, FaceArt>> = { flustered: "embarrassed", "happy-2": "happy", "thinking-2": "thinking", ...outfitFallbacks };
   const candidates: FaceArt[] = [];
@@ -312,29 +317,42 @@ export default function RinStage({
     else if (motion?.hop) hopRefFn.current(motion.hop);
   }, [feeling, pose, motion?.hop]);
 
-  // When the outfit changes, play the old outfit's taking-off frames, then the new one's putting-on frames.
-  // The sweater-loose stage has no changing frames: the sweater just slips.
-  const [changeFrame, setChangeFrame] = useState<string | null>(null);
-  const shownOutfitRef = useRef(outfitArt(outfit));
+  const sprite = spriteFor(outfit, expression, pose);
+  // When the outfit changes she stays as she was until the pictures are loaded, then the old outfit's
+  // taking-off frames play, then the new one's putting-on frames.
+  const art = outfitArt(outfit);
+  const [shown, setShown] = useState(art);
+  const [change, setChange] = useState<{ from: OutfitArt; to: OutfitArt; hold: string; target: string } | null>(null);
+  const [frame, setFrame] = useState<string | null>(null);
+  if (shown !== art) {
+    setShown(art);
+    setFrame(null);
+    setChange({ from: shown, to: art, hold: frame ?? spriteFor(shown, expression, pose).key, target: sprite.key });
+  }
   useEffect(() => {
-    const from = shownOutfitRef.current, to = outfitArt(outfit);
-    shownOutfitRef.current = to;
-    if (from === to || reducedMotion || from === "casualloose" || to === "casualloose" || from === "pajamasopen" || to === "pajamasopen") return;
-    const frames = changeFrames(from, to);
-    if (!frames.length) return;
-    let at = 0;
-    const timers = frames.map((key) => {
-      const timer = setTimeout(() => setChangeFrame(key), at);
-      at += frameMs(key);
-      return timer;
+    if (!change) return;
+    const { from, to, target } = change;
+    // The sweater-loose and open-pajama stages have no changing frames: the clothes just slip.
+    const slips = [from, to].some((o) => o === "casualloose" || o === "pajamasopen");
+    const frames = reducedMotion || slips ? [] : changeFrames(from, to);
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    let stopped = false;
+    Promise.all([...frames, target].map(loadSprite)).then(() => {
+      if (stopped) return;
+      let at = 0;
+      for (const key of frames) {
+        timers.push(setTimeout(() => setFrame(key), at));
+        at += frameMs(key);
+      }
+      timers.push(setTimeout(() => { setChange(null); setFrame(null); }, at));
     });
-    timers.push(setTimeout(() => setChangeFrame(null), at));
-    return () => { timers.forEach(clearTimeout); setChangeFrame(null); };
-  }, [outfit, reducedMotion]);
+    return () => { stopped = true; timers.forEach(clearTimeout); };
+  }, [change, reducedMotion]);
 
   const night = timeMode === "night" || (timeMode === "auto" && autoNight);
-  const sprite = spriteFor(outfit, expression, pose);
+  const changeFrame = change ? frame ?? change.hold : null;
   const active = changeFrame ?? sprite.key;
+  const sprites = [...new Set([...outfitSprites(art), ...(change ? [change.hold, ...changeFrames(change.from, change.to)] : [])])];
   const missingThinking = !changeFrame && sprite.missingThinking;
   const poseArt = Boolean(changeFrame) || sprite.poseArt;
   const lightTransform = reducedMotion || poseArt ? "none"
@@ -369,10 +387,11 @@ export default function RinStage({
           <div className="absolute inset-0 origin-bottom transition-transform duration-500 ease-out" style={{ transform: lightTransform }}>
             <div className={`absolute inset-0 origin-bottom ${speaking ? "rin-speaking" : ""}`}>
               <div className="rin-breathe absolute inset-0 origin-bottom">
-              {SPRITES.map((key) => (
+              {sprites.map((key) => (
                 <img
                   key={key}
-                  src={`/rin/sprite/${key}.webp`}
+                  src={spriteUrl(key)}
+                  fetchPriority={key === active ? "high" : "low"}
                   alt={key === active ? "Rin, with long dark hair, a white streak in her bangs and round gold glasses" : ""}
                   aria-hidden={key === active ? undefined : true}
                   draggable={false}
