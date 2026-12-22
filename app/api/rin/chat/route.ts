@@ -1,5 +1,5 @@
 import { NextResponse, after } from "next/server";
-import { describeScene, DIRTY, gateChoices, inferOutfit, isComfortable, parseDirectives, settleFace, towelCameOff, WARDROBE, wear, wornSection, type WardrobeId, type Worn } from "@/lib/rin/scene";
+import { askedOutfit, asksToDress, describeScene, DIRTY, gateChoices, inferOutfit, isComfortable, parseDirectives, settleFace, towelCameOff, WARDROBE, wear, wornSection, type WardrobeId, type Worn } from "@/lib/rin/scene";
 import { deriveRinState } from "@/lib/rin/character-state";
 import { applyBodyEvents, applyFactOps, CALM, decayMood, driftNeeds, markShower, showeredNow, mindSection, moodFace, parseReflection, reflectionPrompt, RIN_PERSONA, START_NEEDS, stepMood, type Fact, type Mood, type Needs, type Rating } from "@/lib/rin/mind";
 import { FIREBASE_PROJECT_ID } from "@/lib/firebase-config";
@@ -296,6 +296,11 @@ ${wornSection(worn)}`;
 
     const lastUser = [...messages].reverse().find((message: any) => message.role === "user")?.content || "";
     const userMessages = greeting ? [] : (messages as { role: string; content: string }[]).filter((m) => m.role === "user").map((m) => m.content);
+    // What he asks for by name wins over whatever she tagged; "get dressed" after a shower never means the shower again.
+    const undressed = (id: unknown) => id === "shower" || id === "towel";
+    const named = greeting ? undefined : askedOutfit(lastUser);
+    if (named) parsed.outfit = named;
+    else if (!greeting && undressed(shown) && asksToDress(lastUser) && (!parsed.outfit || undressed(parsed.outfit))) parsed.outfit = hour !== null && (hour >= 21 || hour < 6) ? "pajamas" : "casual";
     // She sometimes describes changing clothes but forgets the tag; her words (or his, describing her) still count.
     const described = !parsed.outfit && !greeting ? (shown === "towel" && towelCameOff(reply) ? "shower" : inferOutfit(reply, lastUser)) : undefined;
     if (described) parsed.outfit = described;

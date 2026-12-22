@@ -63,7 +63,7 @@ const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
 const ROOM_DESCRIPTIONS: Record<RoomId, string> = {
   kitchen: "your cozy home kitchen, with a brass espresso machine on the counter",
   bedroom: "your cozy bedroom, with a wooden bed, a soft rug and a little lamp on the nightstand",
-  bath: "your bathroom at home: a glass walk-in shower with a brass rain shower head and steam, a wooden sink counter with a round mirror, folded towels, plants and a soft bath mat (for showers, baths and getting ready)",
+  bath: "your bathroom at home: a glass walk-in shower with a brass rain shower head and steam, a wooden sink counter with a round mirror, folded towels, plants and a soft bath mat (for showers, baths and getting ready; after a shower you dry off and put real clothes on)",
   living: "your living room at home: a big cream sofa with a knitted blanket, a thick rug, a full bookshelf, and a chess board on the low table by the window",
   bar: "your little home bar: dark walnut shelves full of bottles, a brass lamp, a counter with a shaker and a bowl of lemons, and a leather armchair by the window (for making him drinks and slow evenings)",
   beach: "a quiet beach, just the two of you: soft sand, the sea, a palm tree and a wooden hut, a striped parasol with a straw mat and a cooler (a trip out; your sundress and bikini suit it, but wear whatever you feel like, everyday clothes too)",
@@ -214,6 +214,36 @@ ${POSE_IDS.map((id) => `- ${id}: ${POSE_NOTES[id]}`).join("\n")}`;
 
 // A real request to change clothes, not just any message that mentions "dress" or "change" in passing.
 const ASKED_OUTFIT = /\b(wear|put on|take off|get changed|try on)\b|\bpeel\w*\b[^.?!]{0,20}\boff\b|\b(change|switch)\b[^.?!]{0,20}\b(outfit|clothes|clothing|dress(es)?)\b|\bshower\b|\bbath\b|ใส่|เปลี่ยนชุด|ชุด|อาบน้ำ/i;
+/** Words he uses for each outfit, most specific first. */
+const OUTFIT_NAMES: [WardrobeId, RegExp][] = [
+  ["pajamas", /\b(pajamas?|pyjamas?|pjs?|nightwear|sleepwear)\b|ชุดนอน/i],
+  ["wetshirt", /\bwet( white)? (t-?)?shirt\b/i],
+  ["sundress", /\b(sun ?dress|summer dress)\b/i],
+  ["denim", /\b(pinafore|denim)\b/i],
+  ["bikini", /\b(bikini|swimsuit)\b|ชุดว่ายน้ำ/i],
+  ["tee", /\b(t-?shirt|tee)\b|เสื้อยืด/i],
+  ["maid", /\bmaid\b|ชุดเมด/i],
+  ["bartender", /\bbartender\b/i],
+  ["apron", /\bapron\b|ผ้ากันเปื้อน/i],
+  ["reindeer", /\breindeer\b/i],
+  ["santa", /\b(santa|christmas (sweater|outfit|clothes))\b/i],
+  ["towel", /\btowel\b|ผ้าเช็ดตัว/i],
+  ["casual", /\b(sweater|(casual|normal|everyday|usual) (clothes|outfit))\b/i],
+];
+const DRESSING = /\b(put(ting)?|wear(ing)?|chang(e|ing)|get(ting)?|slip(ping)?|throw)\b|ใส่|เปลี่ยน/i;
+const NOT_A_REQUEST = /n['’]t\b|\b(not|never|without|away|out of|off|did|have you|were you|was|yesterday|remember|if|why|when)\b|\bI(['’](ll|m|ve))? (put|wear|chang|get|slip|throw|just)|ไม่|ถอด/i;
+/** The outfit he asks for by name in this message ("let's put some pajamas on"), if any. */
+export function askedOutfit(text: string): WardrobeId | undefined {
+  for (const sentence of text.split(/[.!?;\n]|,/)) {
+    if (!DRESSING.test(sentence) || NOT_A_REQUEST.test(sentence)) continue;
+    const named = OUTFIT_NAMES.find(([, name]) => name.test(sentence));
+    if (named) return named[0];
+  }
+  return undefined;
+}
+/** "We both put on clothes", "get dressed": he wants her dressed, whatever she picks. */
+export const asksToDress = (text: string) => text.split(/[.!?;\n]|,/).some((s) => !NOT_A_REQUEST.test(s) && /\b(get|getting|both) dressed\b|\bput(ting)?\b[^.?!]{0,20}\b(clothes|clothing|something on)\b|\bput(ting)? on something\b|ใส่เสื้อผ้า|แต่งตัว/i.test(s));
+
 const ASKED_ROOM = /\b(go|move|come|head|let'?s|take)\b[^.?!]*(\b(kitchen|bedroom|bathroom|shower|bath|room|bed|sofa|couch|bar|beach|sea|terrace|home)\b|\bcaf[eé])|ไปห้อง|ไปครัว|ไปบาร์|ไปทะเล|ไปชายหาด|ไปคาเฟ่|กลับบ้าน|อาบน้ำ|ห้องน้ำ/i;
 const ASKED_AFTERDARK = /after ?dark|lingerie|something (sexier|more revealing)/i;
 const BEDTIME = /\b(sleep|sleepy|bed|bedtime|good ?night|night night|tired|nap)\b|นอน|ง่วง|ฝันดี/i;
@@ -244,7 +274,7 @@ export function gateChoices(
 
   if (outfit) {
     const current = typeof scene.outfit === "string" ? outfitArt(scene.outfit) : null;
-    const asked = ASKED_OUTFIT.test(last);
+    const asked = ASKED_OUTFIT.test(last) || Boolean(askedOutfit(last)) || asksToDress(last);
     if ((ctx.greeting && !ctx.roleplay) || outfitArt(outfit) === current) outfit = undefined;
     // In roleplay the scene decides what she wears; only his manual lock still wins.
     else if (ctx.roleplay) { if (scene.outfitLocked === true && !asked) outfit = undefined; }
@@ -305,8 +335,8 @@ export function gateChoices(
       if (!asked && place !== "bar" && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /cocktail|drink|bartend|\bbar\b|shaker|whisk(e)?y|\bgin\b|\brum\b|vodka|tequila|wine|beer|ค็อกเทล|เหล้า|บาร์/i.test(m))) outfit = undefined;
     }
     else if (outfit === "shower") {
-      // Only while a shower is actually happening, unless he asked.
-      if (!asked && place !== "bath" && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /shower|อาบน้ำ/i.test(m))) outfit = undefined;
+      // Only when a shower comes up right now, or straight from her towel; an earlier one is over.
+      if (current !== "towel" && !/\b(shower|bath)\b|อาบน้ำ/i.test(last)) outfit = undefined;
     }
     else if (outfit === "towel") {
       // Only around a shower or bath, unless he asked.
@@ -327,7 +357,7 @@ export function gateChoices(
     }
   }
   // Even when she forgets to say she went there or left.
-  if (!room && (scene.roomLocked !== true || ASKED_ROOM.test(last))) room = roomFor(outfit ?? scene.outfit, scene.room);
+  if (outfit && !room && (scene.roomLocked !== true || ASKED_ROOM.test(last))) room = roomFor(outfit, scene.room);
   return { outfit, room };
 }
 
