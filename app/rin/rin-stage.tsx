@@ -74,6 +74,19 @@ const twoStep = (o: OutfitArt) => ({
   off: [`${o}-pose-change-off-1`, `${o}-pose-change-off-2`],
   on: [`${o}-pose-change-on-1`, `${o}-pose-change-on-2`],
 });
+/** Costumes whose pictures are uploaded one by one: the new steps play as they arrive, the old two steps until then (see playable). */
+const costume = (o: OutfitArt) => ({
+  off: [...[1, 2, 3, 4].map((n) => `${o}-pose-off-${n}`), ...twoStep(o).off],
+  on: [...[1, 2, 3, 4].map((n) => `${o}-pose-on-${n}`), ...twoStep(o).on],
+});
+/** Leaves out steps that have no picture yet, and the old steps once new ones exist. The old last look stays as the reveal. */
+export function playable(frames: string[], loaded: boolean[]): string[] {
+  const there = frames.filter((_, i) => loaded[i]);
+  return there.filter((key) => {
+    const old = key.match(/^(\w+)-pose-change-(?:(off)-\d|(on)-1)$/);
+    return !old || !there.some((other) => other.startsWith(`${old[1]}-pose-${old[2] ?? old[3]}-`));
+  });
+}
 const STRAPS = ["step-1", "strap-1", "step-3", "step-4", "step-5", "strap-2"].map((f) => `denim-pose-${f}`);
 const SKIRT = ["skirt-1", "skirt-2", "skirt-3", "skirt-4"].map((f) => `tee-pose-${f}`);
 const SHIRT = ["shirt-1", "shirt-2", "shirt-3", "shirt-4"].map((f) => `tee-pose-${f}`);
@@ -93,8 +106,8 @@ const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>>
     off: ["hat-off", "sweater-1", "sweater-2", "sweater-3", "skirt-1", "skirt-2", "skirt-3", "skirt-4"].map((f) => `santa-pose-${f}`),
     on: ["wear-skirt-1", "wear-skirt-2", "wear-skirt-3", "wear-skirt-4", "wear-sweater-1", "wear-sweater-2", "wear-sweater-3", "wear-sweater-4", "hat-on-1", "hat-on-2"].map((f) => `santa-pose-${f}`),
   },
-  giftwrap: twoStep("giftwrap"),
-  reindeer: twoStep("reindeer"),
+  giftwrap: costume("giftwrap"),
+  reindeer: costume("reindeer"),
   sundress: {
     off: ["dress-1", "dress-2", "dress-3", "dress-4", "dress-5", "dress-6"].map((f) => `sundress-pose-${f}`),
     on: ["wear-1", "wear-2", "wear-3", "wear-4", "wear-5", "wear-6", "dress-on-1", "dress-on-2"].map((f) => `sundress-pose-${f}`),
@@ -123,19 +136,30 @@ export function changeFrames(from: OutfitArt, to: OutfitArt): string[] {
   return [...(CHANGE_FRAMES[from]?.off ?? []), ...(CHANGE_FRAMES[to]?.on ?? [])];
 }
 /** She takes her time. Outfits with only two frames, and the last look when she is done, hold longer. */
-const frameMs = (key: string) => (key.includes("-pose-change-") || key.endsWith("-on-2") || key.endsWith("-done") || key.endsWith("-off-6") ? 1000 : 650);
+const frameMs = (key: string) => (key.includes("-pose-change-") || (key.endsWith("-on-2") && !/^(giftwrap|reindeer)-/.test(key)) || key.endsWith("-done") || key.endsWith("-off-6") ? 1000 : 650);
 
 /** Every face and pose of one outfit; only the outfit she wears is loaded. */
 const outfitSprites = (outfit: OutfitArt) => [
   ...AVAILABLE_FACES[outfit].map((face) => `${outfit}-${face}`),
   ...AVAILABLE_POSES[outfit].map((pose) => `${outfit}-pose-${pose}`),
 ];
-const spriteUrl = (key: string) => `/rin/sprite/${key}.webp`;
-/** Resolves once a sprite can be shown; a missing or slow picture never blocks the change for long. */
-function loadSprite(key: string) {
-  const image = new Image();
-  image.src = spriteUrl(key);
-  return Promise.race([image.decode().catch(() => {}), new Promise<void>((done) => setTimeout(done, 8000))]);
+/** Pictures that were uploaded as .png instead of .webp. */
+const pngSprites = new Set<string>();
+const spriteUrl = (key: string) => `/rin/sprite/${key}.${pngSprites.has(key) ? "png" : "webp"}`;
+/** Resolves to whether the sprite can be shown; a slow picture counts as there, and never blocks the change for long. */
+function loadSprite(key: string): Promise<boolean> {
+  const works = (type: "webp" | "png") => {
+    const image = new Image();
+    image.src = `/rin/sprite/${key}.${type}`;
+    return image.decode().then(() => true, () => false);
+  };
+  const found = works("webp").then(async (webp) => {
+    if (webp) return true;
+    const png = await works("png");
+    if (png) pngSprites.add(key);
+    return png;
+  });
+  return Promise.race([found, new Promise<boolean>((done) => setTimeout(() => done(true), 8000))]);
 }
 /** A room whose picture is not uploaded yet shows the bedroom instead of a black screen. */
 function showBedroom(image: HTMLImageElement, time: "day" | "night") {
@@ -373,10 +397,10 @@ export default function RinStage({
     const frames = reducedMotion || slips ? [] : changeFrames(from, to);
     const timers: ReturnType<typeof setTimeout>[] = [];
     let stopped = false;
-    Promise.all([...frames, target].map(loadSprite)).then(() => {
+    Promise.all([...frames, target].map(loadSprite)).then((loaded) => {
       if (stopped) return;
       let at = 0;
-      for (const key of frames) {
+      for (const key of playable(frames, loaded)) {
         timers.push(setTimeout(() => setFrame(key), at));
         at += frameMs(key);
       }
