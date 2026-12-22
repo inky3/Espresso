@@ -239,20 +239,6 @@ export function gateChoices(
   return { outfit, room };
 }
 
-/** Keeps only the first *italic action*; extra stage directions are dropped. */
-export function limitActions(text: string): string {
-  let seen = false;
-  // An action is an *italic span* of 3+ words (shorter ones are just emphasis, like *really*).
-  return text.replace(/\*([^*\n]+)\*[ \t]*/g, (match, inner: string, at: number, all: string) => {
-    if (inner.trim().split(/\s+/).length < 3) return match;
-    // Italics in the middle of a sentence are emphasis ("grab *fresh lemons or limes*"), not an action.
-    if (at > 0 && !/(^|[.!?~…"”)]\s*|\n\s*)$/.test(all.slice(Math.max(0, at - 3), at))) return match;
-    if (seen) return "";
-    seen = true;
-    return match;
-  }).split("\n").map((line) => line.trimEnd()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
-}
-
 /** Outfit she (or he, describing her) clearly changed into in words, for when she forgets the tag. */
 const OUTFIT_WORDS: [WardrobeId, RegExp][] = [
   ["towel", /\b(wrap\w*|in|draped?)\b[^.!?\n]{0,25}\btowel\b|\btowel\b[^.!?\n]{0,15}\b(around|wrapped)\b/i],
