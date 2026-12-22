@@ -47,7 +47,7 @@ const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
   shower: "a tiny black string bikini, soaking wet under the warm shower, wet hair, barefoot",
   towel: "only a white fluffy bath towel wrapped and tucked at your chest, hair still damp from the shower, barefoot",
   pajamasopen: "your white satin pajama shirt with the top buttons undone, slipping off one shoulder, and the matching shorts, nothing underneath, barefoot",
-  santa: "a cream cable-knit off-shoulder sweater with a red ribbon bow at the chest, a red plaid pleated mini skirt with white pom-pom trim, red and white striped thigh-high socks, brown lace-up ankle boots, and a red santa hat/headband with white fur trim",
+  santa: "a cream cable-knit off-shoulder sweater with a red ribbon bow at the chest, a red plaid pleated mini skirt with white pom-pom trim, red and white striped thigh-high socks, brown lace-up ankle boots, and a red santa hat with white fur trim (a white lace camisole and black shorts underneath)",
   giftwrap: "a red satin ribbon bow bikini top and matching ribbon bow panties wrapped like a Christmas present, a red ribbon choker, sheer black thigh-high stockings, black strappy heels, and the red santa hat",
   reindeer: "a brown lace lingerie set styled as a reindeer: a strappy lace bra and matching panties with a harness of thin straps, a red bell choker, fuzzy white wrist cuffs, a reindeer antler headband with a red bow, sheer brown thigh-high stockings and brown ankle-strap heels",
   denim: "a light denim pinafore dress buckled over a white short-sleeve T-shirt, with white sneakers (black shorts underneath)",
