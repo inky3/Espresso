@@ -10,6 +10,7 @@ export type OutfitArt = "casual" | "casualloose" | "casualoff" | "hoodie" | "shi
 export const ROOMS = [
   { id: "kitchen", label: "Kitchen" },
   { id: "bedroom", label: "Bedroom" },
+  { id: "bath", label: "Bathroom" },
   { id: "living", label: "Living room" },
   { id: "bar", label: "Home bar" },
   { id: "beach", label: "Beach" },
@@ -62,6 +63,7 @@ const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
 const ROOM_DESCRIPTIONS: Record<RoomId, string> = {
   kitchen: "your cozy home kitchen, with a brass espresso machine on the counter",
   bedroom: "your cozy bedroom, with a wooden bed, a soft rug and a little lamp on the nightstand",
+  bath: "your bathroom at home: a glass walk-in shower with a brass rain shower head and steam, a wooden sink counter with a round mirror, folded towels, plants and a soft bath mat (for showers, baths and getting ready)",
   living: "your living room at home: a big cream sofa with a knitted blanket, a thick rug, a full bookshelf, and a chess board on the low table by the window",
   bar: "your little home bar: dark walnut shelves full of bottles, a brass lamp, a counter with a shaker and a bowl of lemons, and a leather armchair by the window (for making him drinks and slow evenings)",
   beach: "a quiet beach, just the two of you: soft sand, the sea, a palm tree and a wooden hut, a striped parasol with a straw mat and a cooler (a trip out; your sundress and bikini suit it, but wear whatever you feel like, everyday clothes too)",
@@ -199,7 +201,7 @@ YOUR PLACES (you can move between them):
 ${ROOMS.map((r) => `- ${r.id}: ${ROOM_DESCRIPTIONS[r.id]}`).join("\n")}
 ${roomLocked === true
     ? "The user picked the current room themselves. Stay there unless they ask to move."
-    : "Move only when it fits the moment (making coffee or a snack, mixing drinks, a game or a film on the sofa, going to bed) or when the user asks. The beach and the café are trips: go when you two decide to go out, and come home when the outing is over. Most replies stay in the same place."}
+    : "Move only when it fits the moment (making coffee or a snack, mixing drinks, a shower, a game or a film on the sofa, going to bed) or when the user asks. The beach and the café are trips: go when you two decide to go out, and come home when the outing is over. Most replies stay in the same place."}
 To move, end your reply with [[room:ID]] on its own line. You may mention it naturally ("come, let's sit in my room").${outfitLocked === true ? "" : " You may change for the new place in the same reply if you feel like it, or go as you are."}
 
 When the user asks you to wear one of these outfits or to move to one of these places, do it in that same reply: you can tease them about it or react in character, but you go along with it and include the tag. Do not refuse, bargain, or put it off.
@@ -212,10 +214,16 @@ ${POSE_IDS.map((id) => `- ${id}: ${POSE_NOTES[id]}`).join("\n")}`;
 
 // A real request to change clothes, not just any message that mentions "dress" or "change" in passing.
 const ASKED_OUTFIT = /\b(wear|put on|take off|get changed|try on)\b|\bpeel\w*\b[^.?!]{0,20}\boff\b|\b(change|switch)\b[^.?!]{0,20}\b(outfit|clothes|clothing|dress(es)?)\b|\bshower\b|\bbath\b|ใส่|เปลี่ยนชุด|ชุด|อาบน้ำ/i;
-const ASKED_ROOM = /\b(go|move|come|head|let'?s|take)\b[^.?!]*(\b(kitchen|bedroom|room|bed|sofa|couch|bar|beach|sea|terrace|home)\b|\bcaf[eé])|ไปห้อง|ไปครัว|ไปบาร์|ไปทะเล|ไปชายหาด|ไปคาเฟ่|กลับบ้าน/i;
+const ASKED_ROOM = /\b(go|move|come|head|let'?s|take)\b[^.?!]*(\b(kitchen|bedroom|bathroom|shower|bath|room|bed|sofa|couch|bar|beach|sea|terrace|home)\b|\bcaf[eé])|ไปห้อง|ไปครัว|ไปบาร์|ไปทะเล|ไปชายหาด|ไปคาเฟ่|กลับบ้าน|อาบน้ำ|ห้องน้ำ/i;
 const ASKED_AFTERDARK = /after ?dark|lingerie|something (sexier|more revealing)/i;
 const BEDTIME = /\b(sleep|sleepy|bed|bedtime|good ?night|night night|tired|nap)\b|นอน|ง่วง|ฝันดี/i;
 export const DIRTY = /\b(horny|turned on|turn me on|aroused|naked|nude|undress|strip|dirty|sex|fuck|cum|moan|wet for|hard for|touch me|touch you|take (it|this|that) off)\b|เงี่ยน|เซ็กส์|ถอด/i;
+
+/** A shower happens in the bathroom, and she leaves it once she is dressed. Undefined: no reason to move. */
+export function roomFor(outfit: unknown, room: unknown): RoomId | undefined {
+  if (outfit === "shower") return room === "bath" ? undefined : "bath";
+  return room === "bath" && outfit && outfit !== "towel" ? "bedroom" : undefined;
+}
 
 /**
  * Decides which of Rin's own outfit/room choices actually apply.
@@ -298,7 +306,7 @@ export function gateChoices(
     }
     else if (outfit === "shower") {
       // Only while a shower is actually happening, unless he asked.
-      if (!asked && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /shower|อาบน้ำ/i.test(m))) outfit = undefined;
+      if (!asked && place !== "bath" && !(ctx.recent ?? ctx.userMessages.slice(-2)).some((m) => /shower|อาบน้ำ/i.test(m))) outfit = undefined;
     }
     else if (outfit === "towel") {
       // Only around a shower or bath, unless he asked.
@@ -318,6 +326,8 @@ export function gateChoices(
       if (!ASKED_AFTERDARK.test(last) && !recent.some((m) => DIRTY.test(m))) outfit = undefined;
     }
   }
+  // Even when she forgets to say she went there or left.
+  if (!room && (scene.roomLocked !== true || ASKED_ROOM.test(last))) room = roomFor(outfit ?? scene.outfit, scene.room);
   return { outfit, room };
 }
 

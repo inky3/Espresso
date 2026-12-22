@@ -134,8 +134,12 @@ function loadSprite(key: string) {
   image.src = spriteUrl(key);
   return Promise.race([image.decode().catch(() => {}), new Promise<void>((done) => setTimeout(done, 8000))]);
 }
+/** A room whose picture is not uploaded yet shows the bedroom instead of a black screen. */
+function showBedroom(image: HTMLImageElement, time: "day" | "night") {
+  if (!image.src.includes("/bedroom-")) image.src = `/rin/rooms/bedroom-${time}.webp`;
+}
 /** Horizontal focus per room, so the open floor sits behind Rin. */
-const ROOM_FOCUS: Record<RoomId, string> = { kitchen: "44% 50%", bedroom: "47% 50%", living: "50% 50%", bar: "50% 50%", beach: "50% 50%", cafe: "60% 50%" };
+const ROOM_FOCUS: Record<RoomId, string> = { kitchen: "44% 50%", bedroom: "47% 50%", bath: "50% 50%", living: "50% 50%", bar: "50% 50%", beach: "50% 50%", cafe: "60% 50%" };
 
 /** Outfits that have artwork. Everything else falls back to the closest one. */
 export const SUPPORTED_OUTFITS = [
@@ -427,6 +431,9 @@ export default function RinStage({
           <img
             key={`${id}-${time}`}
             src={`/rin/rooms/${id}-${time}.webp`}
+            // The ref catches a picture that failed before the page was ready to notice.
+            ref={(image) => { if (image?.complete && !image.naturalWidth) showBedroom(image, time); }}
+            onError={(event) => showBedroom(event.currentTarget, time)}
             alt=""
             aria-hidden="true"
             draggable={false}
