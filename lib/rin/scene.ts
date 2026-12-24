@@ -89,8 +89,10 @@ export const EXPRESSION_IDS = [
 ] as const;
 
 /** Strong-moment poses Rin can strike briefly. */
-export const POSE_IDS = ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3", "shake", "stir", "pour", "serve"] as const;
+export const POSE_IDS = ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3", "shake", "stir", "pour", "serve", "pillow", "mug", "blanket", "yawn"] as const;
 export type PoseId = (typeof POSE_IDS)[number];
+/** What she does by herself in her pajamas when it is quiet. */
+export const COZY_POSES: readonly PoseId[] = ["pillow", "mug", "blanket", "yawn"];
 
 const POSE_NOTES: Record<PoseId, string> = {
   chin: "hand on chin, for thinking hard about a tricky question",
@@ -105,6 +107,10 @@ const POSE_NOTES: Record<PoseId, string> = {
   stir: "stirring a mixing glass — only in your bartender outfit, for a stirred drink",
   pour: "straining a drink into the glass — only in your bartender outfit, when the drink is ready",
   serve: "sliding the finished drink to him with a wink — only in your bartender outfit, when you hand it over",
+  pillow: "hugging a big pillow — only in your pajamas, for a cuddly, content moment",
+  mug: "warming your hands on a hot drink and blowing on it — only in your pajamas",
+  blanket: "wrapped up in a big blanket — only in your pajamas, when you are cold or very cozy",
+  yawn: "a big yawn and a stretch — only in your pajamas, when you are sleepy",
 };
 
 const WARDROBE_NOTES: Record<WardrobeId, string> = {
