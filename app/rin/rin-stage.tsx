@@ -216,7 +216,7 @@ export const SUPPORTED_OUTFITS = [
   { id: "bartender", label: "Bartender" },
   { id: "maid", label: "Maid" },
   { id: "afterdark", label: "After Dark" },
-  { id: "afterdarkoff", label: "After Dark · shrug off" },
+  { id: "afterdarkoff", label: "Natural" },
   { id: "pajamas", label: "Pajamas" },
   { id: "pajamasopen", label: "Pajamas · unbuttoned" },
   { id: "denim", label: "Going out (denim pinafore)" },
@@ -263,14 +263,14 @@ export const SUPPORTED_POSES = [
   { id: "stir", label: "Stir (bartender)" },
   { id: "pour", label: "Pour (bartender)" },
   { id: "serve", label: "Serve (bartender)" },
-  { id: "pillow", label: "Pillow hug (pajamas, hoodie off)" },
+  { id: "pillow", label: "Pillow hug (pajamas, Natural)" },
   { id: "mug", label: "Warm mug (pajamas)" },
   { id: "blanket", label: "Blanket (pajamas)" },
   { id: "yawn", label: "Yawn (pajamas)" },
-  { id: "hungry", label: "Hungry (hoodie off)" },
-  { id: "control", label: "In control (hoodie off)" },
-  { id: "kneel", label: "Come here (hoodie off)" },
-  { id: "plead", label: "Please (hoodie off)" },
+  { id: "hungry", label: "Hungry (Natural)" },
+  { id: "control", label: "In control (Natural)" },
+  { id: "kneel", label: "Come here (Natural)" },
+  { id: "plead", label: "Please (Natural)" },
 ] as const;
 
 function expressionArt(expression: string): FaceArt {
