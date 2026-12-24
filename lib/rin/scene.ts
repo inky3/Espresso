@@ -46,7 +46,7 @@ const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
   pajamas: "loose white satin short-sleeve pajamas with black piping and matching short shorts, barefoot (a white sports bra and black shorts underneath)",
   apron: "only a white frilly cooking apron over bare skin with short denim shorts, hair in a loose low ponytail, barefoot",
   maid: "a two-piece maid outfit: frilly maid headband, choker with a black bow, black frilly halter bra top, bare midriff, black ruffled mini skirt with a white half apron, a frilly thigh garter, frilly ankle socks and black mary janes",
-  bartender: "a sexy bartender look: white shirt with rolled sleeves unbuttoned low and tied at the waist, an open black vest, a black bow tie, a black pencil mini skirt with a slit, lace-top stockings on garter straps and black heels",
+  bartender: "a sexy bartender look: white shirt with rolled sleeves unbuttoned low and tied at the waist, an open black vest, a black bow tie, a black pencil mini skirt with a slit, lace-top stockings on garter straps and black heels (a black bra and black shorts underneath)",
   shower: "a tiny black string bikini, soaking wet under the warm shower, wet hair, barefoot",
   towel: "only a white fluffy bath towel wrapped and tucked at your chest, hair still damp from the shower, barefoot",
   pajamasopen: "your white satin pajama shirt with the top buttons undone, slipping off one shoulder, and the matching shorts, nothing underneath, barefoot",
