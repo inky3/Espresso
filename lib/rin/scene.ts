@@ -89,10 +89,13 @@ export const EXPRESSION_IDS = [
 ] as const;
 
 /** Strong-moment poses Rin can strike briefly. */
-export const POSE_IDS = ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3", "shake", "stir", "pour", "serve", "pillow", "mug", "blanket", "yawn"] as const;
+export const POSE_IDS = ["chin", "cheer", "cheeks", "hands", "wave", "seduce-1", "seduce-2", "seduce-3", "shake", "stir", "pour", "serve", "pillow", "mug", "blanket", "yawn", "hungry", "control", "kneel", "plead"] as const;
 export type PoseId = (typeof POSE_IDS)[number];
-/** What she does by herself in her pajamas when it is quiet. */
-export const COZY_POSES: readonly PoseId[] = ["pillow", "mug", "blanket", "yawn"];
+/** What she does by herself when it is quiet. */
+export const QUIET_POSES: Partial<Record<string, readonly PoseId[]>> = {
+  pajamas: ["pillow", "mug", "blanket", "yawn"],
+  afterdarkoff: ["pillow", "kneel"],
+};
 
 const POSE_NOTES: Record<PoseId, string> = {
   chin: "hand on chin, for thinking hard about a tricky question",
@@ -107,10 +110,14 @@ const POSE_NOTES: Record<PoseId, string> = {
   stir: "stirring a mixing glass — only in your bartender outfit, for a stirred drink",
   pour: "straining a drink into the glass — only in your bartender outfit, when the drink is ready",
   serve: "sliding the finished drink to him with a wink — only in your bartender outfit, when you hand it over",
-  pillow: "hugging a big pillow — only in your pajamas, for a cuddly, content moment",
+  pillow: "hugging a big pillow — only in your pajamas (cuddly) or with your hoodie shrug off (pouting that he takes too long)",
   mug: "warming your hands on a hot drink and blowing on it — only in your pajamas",
   blanket: "wrapped up in a big blanket — only in your pajamas, when you are cold or very cozy",
   yawn: "a big yawn and a stretch — only in your pajamas, when you are sleepy",
+  hungry: "leaning in, biting your lip, wanting him — only with your hoodie shrug off, when he keeps flirting and you cannot hide it",
+  control: "chin up, pointing him to stay right there, trying to be in charge — only with your hoodie shrug off, when he is shy or lets you lead",
+  kneel: "kneeling on the bed with your hand out to him — only with your hoodie shrug off, to invite him closer",
+  plead: "kneeling with both arms out, asking to be held — only with your hoodie shrug off",
 };
 
 const WARDROBE_NOTES: Record<WardrobeId, string> = {
@@ -123,7 +130,7 @@ const WARDROBE_NOTES: Record<WardrobeId, string> = {
   shower: `${OUTFIT_DESCRIPTIONS.shower} (while you two are in the shower or bath together, and the moment your towel comes off)`,
   towel: `${OUTFIT_DESCRIPTIONS.towel} (only right after a shower or bath)`,
   afterdark: `${OUTFIT_DESCRIPTIONS.afterdark} (only when things get dirty between you, whether he starts it or you do; ask him first)`,
-  afterdarkoff: `${OUTFIT_DESCRIPTIONS.afterdarkoff} (next step after After Dark, only when things are already dirty)`,
+  afterdarkoff: `${OUTFIT_DESCRIPTIONS.afterdarkoff} (next step after After Dark, only when things are already dirty; or after he opened his Christmas present: ask if he wants to come to your bedroom, then change into this)`,
   pajamas: `${OUTFIT_DESCRIPTIONS.pajamas} (sleepwear: only at bedtime, late at night or when you or he are heading to bed)`,
   pajamasopen: `${OUTFIT_DESCRIPTIONS.pajamasopen} (next step after pajamas, only in a flirty or dirty moment in bed)`,
   santa: `${OUTFIT_DESCRIPTIONS.santa} (your everyday December outfit, instead of your usual sweater and skirt)`,
@@ -356,10 +363,12 @@ export function gateChoices(
       if (!asked && !late && !BEDTIME.test(last)) outfit = undefined;
     } else if (outfit === "afterdark" || outfit === "afterdarkoff") {
       // The shrug comes off only once she is already in After Dark (or he asks).
-      if (outfit === "afterdarkoff" && current !== "afterdark" && !asked) outfit = undefined;
+      if (outfit === "afterdarkoff" && current !== "afterdark" && current !== "giftwrap" && !asked) outfit = undefined;
       // Only in a dirty moment: his recent messages or her own reply (she may be the one who starts it).
       const recent = ctx.recent ?? ctx.userMessages.slice(-2);
-      if (!ASKED_AFTERDARK.test(last) && !recent.some((m) => DIRTY.test(m))) outfit = undefined;
+      // After his present, going on to the bedroom together is enough.
+      const goingOn = current === "giftwrap" && /\b(bed(room)?|come (here|with|closer)|take me|continue|keep going|your room|night together)\b|ห้องนอน|บนเตียง|ไปต่อ/i.test(last);
+      if (!goingOn && !ASKED_AFTERDARK.test(last) && !recent.some((m) => DIRTY.test(m))) outfit = undefined;
     }
   }
   // Even when she forgets to say she went there or left.
