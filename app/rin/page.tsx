@@ -236,7 +236,7 @@ function RinPage() {
     return () => clearTimeout(timer);
   }, [characterExpression, manualExpression, messages, sending]);
 
-  // Left alone in her pajamas (or waiting for him in her After Dark set) she does something else every quiet 40 seconds.
+  // Left alone in her pajamas (or waiting for him in Natural) she does something else every quiet 40 seconds.
   const cozyRef = useRef<PoseId | null>(null);
   useEffect(() => {
     const quiet = QUIET_POSES[characterOutfit];

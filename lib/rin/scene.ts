@@ -130,7 +130,7 @@ const WARDROBE_NOTES: Record<WardrobeId, string> = {
   shower: `${OUTFIT_DESCRIPTIONS.shower} (while you two are in the shower or bath together, and the moment your towel comes off)`,
   towel: `${OUTFIT_DESCRIPTIONS.towel} (only right after a shower or bath)`,
   afterdark: `${OUTFIT_DESCRIPTIONS.afterdark} (only when things get dirty between you, whether he starts it or you do; ask him first)`,
-  afterdarkoff: `${OUTFIT_DESCRIPTIONS.afterdarkoff} (next step after After Dark, only when things are already dirty; or after he opened his Christmas present: ask if he wants to come to your bedroom, then change into this)`,
+  afterdarkoff: `${OUTFIT_DESCRIPTIONS.afterdarkoff} (he calls this look "Natural"; next step after After Dark, only when things are already dirty; or after he opened his Christmas present: ask if he wants to come to your bedroom, then change into this)`,
   pajamas: `${OUTFIT_DESCRIPTIONS.pajamas} (sleepwear: only at bedtime, late at night or when you or he are heading to bed)`,
   pajamasopen: `${OUTFIT_DESCRIPTIONS.pajamasopen} (next step after pajamas, only in a flirty or dirty moment in bed)`,
   santa: `${OUTFIT_DESCRIPTIONS.santa} (your everyday December outfit, instead of your usual sweater and skirt)`,
@@ -229,6 +229,7 @@ ${POSE_IDS.map((id) => `- ${id}: ${POSE_NOTES[id]}`).join("\n")}`;
 const ASKED_OUTFIT = /\b(wear|put on|take off|get changed|try on)\b|\bpeel\w*\b[^.?!]{0,20}\boff\b|\b(change|switch)\b[^.?!]{0,20}\b(outfit|clothes|clothing|dress(es)?)\b|\bshower\b|\bbath\b|ใส่|เปลี่ยนชุด|ชุด|อาบน้ำ/i;
 /** Words he uses for each outfit, most specific first. */
 const OUTFIT_NAMES: [WardrobeId, RegExp][] = [
+  ["afterdarkoff", /\bnatural (look|set|outfit)\b|\b(wear|into|to|in|put on) (the |your )?natural\b/i],
   ["pajamas", /\b(pajamas?|pyjamas?|pjs?|nightwear|sleepwear)\b|ชุดนอน/i],
   ["wetshirt", /\bwet( white)? (t-?)?shirt\b/i],
   ["sundress", /\b(sun ?dress|summer dress)\b/i],
@@ -368,7 +369,7 @@ export function gateChoices(
       const recent = ctx.recent ?? ctx.userMessages.slice(-2);
       // After his present, going on to the bedroom together is enough.
       const goingOn = current === "giftwrap" && /\b(bed(room)?|come (here|with|closer)|take me|continue|keep going|your room|night together)\b|ห้องนอน|บนเตียง|ไปต่อ/i.test(last);
-      if (!goingOn && !ASKED_AFTERDARK.test(last) && !recent.some((m) => DIRTY.test(m))) outfit = undefined;
+      if (!goingOn && askedOutfit(last) !== "afterdarkoff" && !ASKED_AFTERDARK.test(last) && !recent.some((m) => DIRTY.test(m))) outfit = undefined;
     }
   }
   // Even when she forgets to say she went there or left.
