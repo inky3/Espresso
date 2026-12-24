@@ -116,7 +116,12 @@ const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>>
     off: ["undo-1", "undo-2", "undo-3", "undo-4", "undo-5", "undo-6", "undo-7", "undo-8"].map((f) => `pajamas-pose-${f}`),
     on: ["wear-1", "wear-2", "wear-3", "wear-4", "wear-5", "wear-6", "wear-7", "wear-8", "wear-9", "done"].map((f) => `pajamas-pose-${f}`),
   },
-  afterdark: twoStep("afterdark"),
+  afterdark: {
+    off: ["undo-1", "undo-2", "undo-3", "undo-4"].map((f) => `afterdark-pose-${f}`),
+    on: ["wear-1", "wear-2", "wear-3", "done"].map((f) => `afterdark-pose-${f}`),
+  },
+  // The hoodie is already off, so only the stockings are left.
+  afterdarkoff: { off: ["afterdark-pose-undo-3", "afterdark-pose-undo-4"], on: ["afterdark-pose-wear-1", "afterdark-pose-wear-2", "afterdark-pose-wear-3"] },
   santa: {
     off: ["hat-off", "sweater-1", "sweater-2", "sweater-3", "skirt-1", "skirt-2", "skirt-3", "skirt-4"].map((f) => `santa-pose-${f}`),
     on: ["wear-skirt-1", "wear-skirt-2", "wear-skirt-3", "wear-skirt-4", "wear-sweater-1", "wear-sweater-2", "wear-sweater-3", "wear-sweater-4", "hat-on-1", "hat-on-2"].map((f) => `santa-pose-${f}`),
@@ -148,6 +153,9 @@ export function changeFrames(from: OutfitArt, to: OutfitArt): string[] {
   // The bikini is already on under the sundress.
   if (from === "sundress" && to === "bikini") return [...CHANGE_FRAMES.sundress!.off, ...CHANGE_FRAMES.bikini!.on.slice(1)];
   if (from === "tee" && to === "denim") return [...SKIRT.toReversed(), ...STRAPS.toReversed(), ...DENIM_DONE];
+  // Only the hoodie comes off or goes back on.
+  if (from === "afterdark" && to === "afterdarkoff") return CHANGE_FRAMES.afterdark!.off.slice(0, 2);
+  if (from === "afterdarkoff" && to === "afterdark") return CHANGE_FRAMES.afterdark!.on.slice(-1);
   return [...(CHANGE_FRAMES[from]?.off ?? []), ...(CHANGE_FRAMES[to]?.on ?? [])];
 }
 /** She takes her time. Outfits with only two frames, and the last look when she is done, hold longer. */
