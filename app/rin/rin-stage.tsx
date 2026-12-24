@@ -172,7 +172,7 @@ function loadSprite(key: string, priority: "high" | "low" = "high"): Promise<boo
     const image = new Image();
     image.fetchPriority = priority;
     image.src = `/rin/sprite/${key}.${type}`;
-    return image.decode().then(() => true, () => false);
+    return new Promise<boolean>((done) => { image.onload = () => done(true); image.onerror = () => done(false); });
   };
   const found = works("webp").then(async (webp) => {
     if (webp) return true;
@@ -181,6 +181,13 @@ function loadSprite(key: string, priority: "high" | "low" = "high"): Promise<boo
     return png;
   });
   return Promise.race([found, new Promise<boolean>((done) => setTimeout(() => done(true), 8000))]);
+}
+/** Downloads and unpacks the sprite, so it can be drawn at once. Only for the one about to be shown: a whole outfit is too much for a phone. */
+async function readySprite(key: string) {
+  await loadSprite(key);
+  const image = new Image();
+  image.src = spriteUrl(key);
+  await image.decode().catch(() => {});
 }
 /** A room whose picture is not uploaded yet shows the bedroom instead of a black screen. */
 function showBedroom(image: HTMLImageElement, time: "day" | "night") {
@@ -439,6 +446,7 @@ export default function RinStage({
   const [change, setChange] = useState<{ from: OutfitArt; to: OutfitArt; hold: string; target: string } | null>(null);
   const [frame, setFrame] = useState<string | null>(null);
   const [offering, setOffering] = useState(false);
+  const nowRef = useRef("");
   if (shown !== art) {
     setShown(art);
     setOffering(false);
@@ -453,6 +461,7 @@ export default function RinStage({
     const frames = reducedMotion || slips ? [] : changeFrames(from, to);
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
+    const wait = (ms: number) => new Promise<void>((done) => { timer = setTimeout(done, ms); });
     // All start loading now, but each plays as soon as it is there. One that does not exist is skipped.
     const loads = frames.map((key) => loadSprite(key));
     const reveal = loadSprite(target);
@@ -462,7 +471,9 @@ export default function RinStage({
         if (stopped) return;
         if (!there) continue;
         setFrame(key);
-        await new Promise<void>((done) => { timer = setTimeout(done, frameMs(key)); });
+        // Her time in this picture starts when it is really on screen, not when it is downloaded.
+        for (let waited = 0; nowRef.current !== key && waited < 5000 && !stopped; waited += 30) await wait(30);
+        await wait(frameMs(key));
         if (stopped) return;
       }
       await reveal;
@@ -483,7 +494,8 @@ export default function RinStage({
   const night = timeMode === "night" || (timeMode === "auto" && autoNight);
   const changeFrame = change ? frame ?? change.hold : offering ? OFFER : null;
   const active = changeFrame ?? sprite.key;
-  const look = useShown(active, loadSprite);
+  const look = useShown(active, readySprite);
+  useEffect(() => { nowRef.current = look.now; }, [look.now]);
   const place = useShown(`${room}-${night ? "night" : "day"}`, loadRoom);
   // Once she is dressed, the rest of this outfit loads quietly, one by one.
   useEffect(() => {
