@@ -6,7 +6,7 @@ import type { FormEvent } from "react";
 import { onAuthStateChanged, signInAnonymously, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import RinStage, { SUPPORTED_EXPRESSIONS, SUPPORTED_OUTFITS, SUPPORTED_POSES, type TimeMode } from "./rin-stage";
-import { TOUCH_REACTIONS, type TouchId, type TouchKind, type TouchZone } from "@/lib/rin/touch";
+import { RIBBON_MS, TOUCH_REACTIONS, type TouchId, type TouchKind, type TouchZone } from "@/lib/rin/touch";
 import { COZY_POSES, isNightAt, outfitArt, POSE_IDS, roomFor, ROOMS, type PoseId, type RoomId } from "@/lib/rin/scene";
 import { sleepiness, type Needs } from "@/lib/rin/mind";
 
@@ -205,8 +205,10 @@ function RinPage() {
   };
   const onTouch = (zone: TouchZone, kind: TouchKind) => {
     // Her words come first: no reactions over a reply that is on its way or being typed out.
-    if (sending || revealingRef.current) return;
-    const id: TouchId = `${kind}-${zone}`;
+    if (sending || (revealingRef.current && zone !== "ribbon")) return false;
+    // The ribbon is offered while her reply is still being typed out: pulling it finishes the reply.
+    if (revealingRef.current) finishReveal();
+    const id = `${kind}-${zone}` as TouchId;
     const { face, pose: touchPose, lines } = TOUCH_REACTIONS[id];
     if (touchesRef.current.at(-1) !== id) touchesRef.current = [...touchesRef.current, id].slice(-4);
     setTouchLine((current) => { const fresh = lines.filter((line) => line !== current); return fresh[Math.floor(Math.random() * fresh.length)]; });
@@ -218,7 +220,14 @@ function RinPage() {
     else setPose(null);
     hop(kind === "tap" ? 0.5 : 0.3);
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
-    touchTimerRef.current = setTimeout(endTouch, 5000);
+    if (zone === "ribbon") {
+      const say = (step: number) => {
+        setTouchLine(lines[step]);
+        touchTimerRef.current = setTimeout(() => (step + 1 < lines.length ? say(step + 1) : endTouch()), RIBBON_MS[step]);
+      };
+      say(0);
+    } else touchTimerRef.current = setTimeout(endTouch, 5000);
+    return true;
   };
   // A shy face passes: after half a quiet minute she is at ease again.
   useEffect(() => {

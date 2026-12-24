@@ -4,9 +4,10 @@
  */
 import type { PoseId } from "./scene";
 
-export type TouchZone = "head" | "cheek" | "chest" | "hand" | "stomach" | "waist" | "leg";
+type BodyZone = "head" | "cheek" | "chest" | "hand" | "stomach" | "waist" | "leg";
+export type TouchZone = BodyZone | "ribbon";
 export type TouchKind = "tap" | "brush";
-export type TouchId = `${TouchKind}-${TouchZone}`;
+export type TouchId = `${TouchKind}-${BodyZone}` | "tap-ribbon";
 
 /** `told` finishes the sentence "He …" for her next reply. */
 type Reaction = { face: string; pose?: PoseId; told: string; lines: string[] };
@@ -25,8 +26,19 @@ export const TOUCH_REACTIONS: Record<TouchId, Reaction> = {
   "tap-hand": { face: "embarrassed", told: "took your hand and held it", lines: ["…Oh. Okay. We're holding hands now.", "Your hand's bigger than mine. I always forget that.", "Don't let go first, alright?"] },
   "tap-stomach": { face: "embarrassed", told: "put his hand on your waist and drew you a little closer", lines: ["Ah… hi. You're very close all of a sudden.", "If you wanted me closer you could just say so.", "Your hand fits there. That's annoying."] },
   "tap-waist": { face: "flustered-teasing", told: "touched you somewhere very private; you caught his hand, blushing, wanting him to ask you properly", lines: ["W-wait— that's… you have to ask me nicely first.", "*catches your hand* …Bold. Look at me when you do that.", "N-not without a kiss first."] },
+  // Her lines here are said in order, one per moment of the pull (see RIBBON_MS).
+  "tap-ribbon": { face: "happy", told: "pulled the end of your gift ribbon to open his present: it spun you around, you hid your face, showed him the gift tag you wrote yourself (\"To: you\") and opened your arms for a hug; you are still wearing the gift wrap", lines: ["H-Hey! You're really pulling it?!", "…Don't look at me like that.", "It says 'To: you'. …I wrote it myself.", "M-Merry Christmas. Now come here."] },
   "tap-leg": { face: "embarrassed", told: "slowly brushed his hand along your thigh", lines: ["…You're going slow on purpose.", "Mm. I'm pretending not to notice, just so you know.", "Goosebumps. See what you did?"] },
 };
+
+/** How long each of her ribbon lines stays: the pull and spin, hiding her face, the gift tag, open arms. */
+export const RIBBON_MS = [2700, 1800, 2400, 5000];
+
+/** The ribbon ends of her gift wrap; `offering` is the picture where she holds one out to him. */
+export function onRibbon(u: number, v: number, offering: boolean): boolean {
+  if (offering) return u > 0.18 && u < 0.72 && v > 0.22 && v < 0.47;
+  return (Math.abs(u - 0.52) < 0.07 && v > 0.27 && v < 0.39) || (u > 0.56 && u < 0.67 && v > 0.42 && v < 0.58);
+}
 
 export const isTouchId = (value: unknown): value is TouchId => typeof value === "string" && Object.hasOwn(TOUCH_REACTIONS, value);
 

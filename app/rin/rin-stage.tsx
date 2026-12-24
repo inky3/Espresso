@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- layered, pre-optimised sprites need plain <img> stacking */
 
 import { useEffect, useRef, useState } from "react";
-import { zoneAt, type TouchKind, type TouchZone } from "@/lib/rin/touch";
+import { onRibbon, RIBBON_MS, zoneAt, type TouchKind, type TouchZone } from "@/lib/rin/touch";
 import { isNightAt, outfitArt, ROOMS, type OutfitArt, type PoseId, type RoomId } from "@/lib/rin/scene";
 
 /**
@@ -149,7 +149,13 @@ const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>>
 };
 
 /** The sprites to play for a change. The pinafore goes over the T-shirt, so between those two only the pinafore moves. */
+const PULL = ["pull-1", "pull-2", "pull-3", "pull-4", "pull-5", "pull-done"].map((f) => `giftwrap-pose-${f}`);
+const PULL_MS = [700, 900, 1100, ...RIBBON_MS.slice(1)];
+/** She holds the end of her ribbon out to him. */
+const OFFER = "santa-pose-gift-done";
 export function changeFrames(from: OutfitArt, to: OutfitArt): string[] {
+  // Same outfit: he pulled the ribbon she offered.
+  if (from === "giftwrap" && to === "giftwrap") return PULL;
   if (from === "denim" && to === "tee") return [...STRAPS, ...SKIRT];
   // The bikini is already on under the sundress.
   if (from === "sundress" && to === "bikini") return [...CHANGE_FRAMES.sundress!.off, ...CHANGE_FRAMES.bikini!.on.slice(1)];
@@ -162,12 +168,13 @@ export function changeFrames(from: OutfitArt, to: OutfitArt): string[] {
   return [...(CHANGE_FRAMES[from]?.off ?? []), ...(CHANGE_FRAMES[to]?.on ?? [])];
 }
 /** She takes her time. Outfits with only two frames, and the last look when she is done, hold longer. */
-const frameMs = (key: string) => (key.includes("-pose-change-") || (key.endsWith("-on-2") && !/^(giftwrap|reindeer)-/.test(key)) || key.endsWith("-done") || key.endsWith("-off-6") ? 1000 : 650);
+const frameMs = (key: string) => PULL_MS[PULL.indexOf(key)] ?? (key.includes("-pose-change-") || (key.endsWith("-on-2") && !/^(giftwrap|reindeer)-/.test(key)) || key.endsWith("-done") || key.endsWith("-off-6") ? 1000 : 650);
 
 /** Every face and pose of one outfit; only the outfit she wears is loaded. */
 const outfitSprites = (outfit: OutfitArt) => [
   ...AVAILABLE_FACES[outfit].map((face) => `${outfit}-${face}`),
   ...AVAILABLE_POSES[outfit].map((pose) => `${outfit}-pose-${pose}`),
+  ...(outfit === "giftwrap" ? [OFFER, ...PULL] : []),
 ];
 /** Pictures that were uploaded as .png instead of .webp. */
 const pngSprites = new Set<string>();
@@ -360,7 +367,8 @@ export default function RinStage({
   /** True while the user is typing: a slight, attentive head tilt. */
   listening?: boolean;
   /** He tapped her, or brushed his finger over her. */
-  onTouch?: (zone: TouchZone, kind: TouchKind) => void;
+  /** Returns false when she cannot react right now. */
+  onTouch?: (zone: TouchZone, kind: TouchKind) => boolean;
 }) {
   const hopRef = useRef<HTMLDivElement>(null);
   const [autoNight, setAutoNight] = useState(() => isNightNow());
@@ -418,8 +426,10 @@ export default function RinStage({
   const [shown, setShown] = useState(art);
   const [change, setChange] = useState<{ from: OutfitArt; to: OutfitArt; hold: string; target: string } | null>(null);
   const [frame, setFrame] = useState<string | null>(null);
+  const [offering, setOffering] = useState(false);
   if (shown !== art) {
     setShown(art);
+    setOffering(false);
     setFrame(null);
     setChange({ from: shown, to: art, hold: frame ?? spriteFor(shown, expression, pose).key, target: sprite.key });
   }
@@ -438,13 +448,19 @@ export default function RinStage({
         timers.push(setTimeout(() => setFrame(key), at));
         at += frameMs(key);
       }
-      timers.push(setTimeout(() => { setChange(null); setFrame(null); }, at));
+      timers.push(setTimeout(() => { setChange(null); setFrame(null); setOffering(to === "giftwrap" && from !== to); }, at));
     });
     return () => { stopped = true; timers.forEach(clearTimeout); };
   }, [change, reducedMotion]);
 
+  useEffect(() => {
+    if (!offering) return;
+    const timer = setTimeout(() => setOffering(false), 20_000);
+    return () => clearTimeout(timer);
+  }, [offering]);
+
   const night = timeMode === "night" || (timeMode === "auto" && autoNight);
-  const changeFrame = change ? frame ?? change.hold : null;
+  const changeFrame = change ? frame ?? change.hold : offering ? OFFER : null;
   const active = changeFrame ?? sprite.key;
   const sprites = [...new Set([...outfitSprites(art), ...(change ? [change.hold, ...changeFrames(change.from, change.to)] : [])])];
 
@@ -454,6 +470,14 @@ export default function RinStage({
     return zoneAt((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height, pose === "hands" || pose === "cheer");
   };
   const startStroke = (event: React.PointerEvent) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    if (art === "giftwrap" && !change && event.isPrimary && onRibbon((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height, offering)) {
+      if (onTouch?.("ribbon", "tap")) {
+        setOffering(false);
+        setChange({ from: art, to: art, hold: active, target: sprite.key });
+      }
+      return;
+    }
     const zone = zoneUnder(event);
     // Not while she is changing: the body map does not fit those pictures.
     if (!zone || change || !event.isPrimary) return;
