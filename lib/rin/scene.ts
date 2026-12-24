@@ -127,7 +127,7 @@ const WARDROBE_NOTES: Record<WardrobeId, string> = {
   pajamas: `${OUTFIT_DESCRIPTIONS.pajamas} (sleepwear: only at bedtime, late at night or when you or he are heading to bed)`,
   pajamasopen: `${OUTFIT_DESCRIPTIONS.pajamasopen} (next step after pajamas, only in a flirty or dirty moment in bed)`,
   santa: `${OUTFIT_DESCRIPTIONS.santa} (your everyday December outfit, instead of your usual sweater and skirt)`,
-  giftwrap: `${OUTFIT_DESCRIPTIONS.giftwrap} (playful Christmas dress-up to tease him, only in a flirty mood; ask him first)`,
+  giftwrap: `${OUTFIT_DESCRIPTIONS.giftwrap} (playful Christmas dress-up to tease him, only in a flirty mood; ask him first; from your Christmas sweater it is a surprise present you were hiding underneath)`,
   reindeer: `${OUTFIT_DESCRIPTIONS.reindeer} (playful Christmas dress-up to tease him, only in a flirty mood; ask him first)`,
   denim: `${OUTFIT_DESCRIPTIONS.denim} (your casual going-out outfit: dates, walks, cafés, shopping, trips)`,
   tee: `${OUTFIT_DESCRIPTIONS.tee} (what is left when the pinafore comes off after going out; also for lazy days, chores, games or exercise at home)`,
