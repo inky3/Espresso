@@ -101,7 +101,10 @@ const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>>
     off: ["undo-1", "undo-2", "undo-3", "undo-4", "undo-5", "undo-6", "undo-7", "undo-8"].map((f) => `bartender-pose-${f}`),
     on: ["wear-1", "wear-2", "wear-3", "wear-4", "wear-5", "wear-6", "wear-7", "done"].map((f) => `bartender-pose-${f}`),
   },
-  maid: twoStep("maid"),
+  maid: {
+    off: ["undo-1", "undo-2", "undo-3", "undo-4"].map((f) => `maid-pose-${f}`),
+    on: ["wear-1", "wear-2", "wear-3", "done"].map((f) => `maid-pose-${f}`),
+  },
   towel: {
     off: ["undo-1", "undo-2", "undo-3", "undo-4"].map((f) => `towel-pose-${f}`),
     on: ["wear-1", "wear-2", "wear-3", "done"].map((f) => `towel-pose-${f}`),
