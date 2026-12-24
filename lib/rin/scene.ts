@@ -48,7 +48,7 @@ const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
   maid: "a two-piece maid outfit: frilly maid headband, choker with a black bow, black frilly halter bra top, bare midriff, black ruffled mini skirt with a white half apron, a frilly thigh garter, frilly ankle socks and black mary janes",
   bartender: "a sexy bartender look: white shirt with rolled sleeves unbuttoned low and tied at the waist, an open black vest, a black bow tie, a black pencil mini skirt with a slit, lace-top stockings on garter straps and black heels (a black bra and black shorts underneath)",
   shower: "a tiny black string bikini, soaking wet under the warm shower, wet hair, barefoot",
-  towel: "only a white fluffy bath towel wrapped and tucked at your chest, hair still damp from the shower, barefoot",
+  towel: "a white fluffy bath towel wrapped and tucked at your chest, hair still damp from the shower, barefoot (your black shower bikini underneath)",
   pajamasopen: "your white satin pajama shirt with the top buttons undone, slipping off one shoulder, and the matching shorts, nothing underneath, barefoot",
   santa: "a cream cable-knit off-shoulder sweater with a red ribbon bow at the chest, a red plaid pleated mini skirt with white pom-pom trim, red and white striped thigh-high socks, brown lace-up ankle boots, and a red santa hat with white fur trim (a white lace camisole and black shorts underneath)",
   giftwrap: "a red satin ribbon bow bikini top and matching ribbon bow panties wrapped like a Christmas present, a red ribbon choker, sheer black thigh-high stockings, black strappy heels, and the red santa hat",
