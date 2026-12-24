@@ -154,6 +154,8 @@ export function changeFrames(from: OutfitArt, to: OutfitArt): string[] {
   // The bikini is already on under the sundress.
   if (from === "sundress" && to === "bikini") return [...CHANGE_FRAMES.sundress!.off, ...CHANGE_FRAMES.bikini!.on.slice(1)];
   if (from === "tee" && to === "denim") return DENIM_ON;
+  // His present was under the sweater all along.
+  if (from === "santa" && to === "giftwrap") return ["gift-1", "gift-2", "gift-3", "gift-done"].map((f) => `santa-pose-${f}`);
   // Only the hoodie comes off or goes back on.
   if (from === "afterdark" && to === "afterdarkoff") return CHANGE_FRAMES.afterdark!.off.slice(0, 2);
   if (from === "afterdarkoff" && to === "afterdark") return CHANGE_FRAMES.afterdark!.on.slice(-1);
