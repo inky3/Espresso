@@ -90,7 +90,8 @@ export function playable(frames: string[], loaded: boolean[]): string[] {
 const STRAPS = ["step-1", "strap-1", "step-3", "step-4", "step-5", "strap-2"].map((f) => `denim-pose-${f}`);
 const SKIRT = ["skirt-1", "skirt-2", "skirt-3", "skirt-4"].map((f) => `tee-pose-${f}`);
 const SHIRT = ["shirt-1", "shirt-2", "shirt-3", "shirt-4"].map((f) => `tee-pose-${f}`);
-const DENIM_DONE = ["denim-pose-on-1", "denim-pose-on-2"];
+const SHIRT_ON = ["wear-1", "wear-2", "wear-3", "wear-4", "shirt-on-1", "shirt-on-2"].map((f) => `tee-pose-${f}`);
+const DENIM_ON = ["wear-1", "wear-2", "wear-3", "wear-4", "on-1", "on-2"].map((f) => `denim-pose-${f}`);
 const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>> = {
   casual: {
     off: ["undo-1", "undo-2", "undo-3", "undo-4", "undo-5", "undo-6", "undo-7", "undo-8"].map((f) => `casual-pose-${f}`),
@@ -139,11 +140,11 @@ const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>>
     off: ["off-1", "off-2", "off-3", "off-4", "off-5", "off-6"].map((f) => `wetshirt-pose-${f}`),
     on: ["wear-1", "wear-2", "wear-3", "wear-4", "wear-5", "wear-6", "done"].map((f) => `wetshirt-pose-${f}`),
   },
-  tee: { off: SHIRT, on: [...SHIRT.toReversed(), "tee-pose-shirt-on-1", "tee-pose-shirt-on-2"] },
+  tee: { off: SHIRT, on: SHIRT_ON },
   // To or from any other outfit the pinafore and the shirt both change, so only the key moments play.
   denim: {
     off: [STRAPS[1], STRAPS[3], STRAPS[5], SKIRT[0], SHIRT[1], SHIRT[3]],
-    on: [SHIRT[3], SHIRT[1], SKIRT[0], STRAPS[5], STRAPS[3], ...DENIM_DONE],
+    on: [SHIRT_ON[1], SHIRT_ON[2], ...DENIM_ON],
   },
 };
 
@@ -152,7 +153,7 @@ export function changeFrames(from: OutfitArt, to: OutfitArt): string[] {
   if (from === "denim" && to === "tee") return [...STRAPS, ...SKIRT];
   // The bikini is already on under the sundress.
   if (from === "sundress" && to === "bikini") return [...CHANGE_FRAMES.sundress!.off, ...CHANGE_FRAMES.bikini!.on.slice(1)];
-  if (from === "tee" && to === "denim") return [...SKIRT.toReversed(), ...STRAPS.toReversed(), ...DENIM_DONE];
+  if (from === "tee" && to === "denim") return DENIM_ON;
   // Only the hoodie comes off or goes back on.
   if (from === "afterdark" && to === "afterdarkoff") return CHANGE_FRAMES.afterdark!.off.slice(0, 2);
   if (from === "afterdarkoff" && to === "afterdark") return CHANGE_FRAMES.afterdark!.on.slice(-1);
