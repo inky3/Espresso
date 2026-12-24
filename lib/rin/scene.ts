@@ -45,7 +45,7 @@ const OUTFIT_DESCRIPTIONS: Record<OutfitArt, string> = {
   afterdarkoff: "only your black triangle bra and matching panties, black thigh-high stockings and thigh garter rings, your hoodie shrug off",
   pajamas: "loose white satin short-sleeve pajamas with black piping and matching short shorts, barefoot (a white sports bra and black shorts underneath)",
   apron: "only a white frilly cooking apron over bare skin with short denim shorts, hair in a loose low ponytail, barefoot",
-  maid: "a two-piece maid outfit: frilly maid headband, choker with a black bow, black frilly halter bra top, bare midriff, black ruffled mini skirt with a white half apron, a frilly thigh garter, frilly ankle socks and black mary janes",
+  maid: "a two-piece maid outfit: frilly maid headband, choker with a black bow, black frilly halter bra top, bare midriff, black ruffled mini skirt with a white half apron, a frilly thigh garter, frilly ankle socks and black mary janes (black panties underneath)",
   bartender: "a sexy bartender look: white shirt with rolled sleeves unbuttoned low and tied at the waist, an open black vest, a black bow tie, a black pencil mini skirt with a slit, lace-top stockings on garter straps and black heels (a black bra and black shorts underneath)",
   shower: "a tiny black string bikini, soaking wet under the warm shower, wet hair, barefoot",
   towel: "a white fluffy bath towel wrapped and tucked at your chest, hair still damp from the shower, barefoot (your black shower bikini underneath)",
