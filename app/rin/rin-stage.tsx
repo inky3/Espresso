@@ -92,7 +92,10 @@ const SKIRT = ["skirt-1", "skirt-2", "skirt-3", "skirt-4"].map((f) => `tee-pose-
 const SHIRT = ["shirt-1", "shirt-2", "shirt-3", "shirt-4"].map((f) => `tee-pose-${f}`);
 const DENIM_DONE = ["denim-pose-on-1", "denim-pose-on-2"];
 const CHANGE_FRAMES: Partial<Record<OutfitArt, { off: string[]; on: string[] }>> = {
-  casual: twoStep("casual"),
+  casual: {
+    off: ["undo-1", "undo-2", "undo-3", "undo-4", "undo-5", "undo-6", "undo-7", "undo-8"].map((f) => `casual-pose-${f}`),
+    on: ["wear-1", "wear-2", "wear-3", "wear-4", "wear-5", "wear-6", "wear-7", "done"].map((f) => `casual-pose-${f}`),
+  },
   apron: twoStep("apron"),
   bartender: twoStep("bartender"),
   maid: twoStep("maid"),
