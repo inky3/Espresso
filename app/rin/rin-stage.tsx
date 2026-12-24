@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { onRibbon, RIBBON_MS, zoneAt, type TouchKind, type TouchZone } from "@/lib/rin/touch";
-import { isNightAt, outfitArt, ROOMS, type OutfitArt, type PoseId, type RoomId } from "@/lib/rin/scene";
+import { isNightAt, outfitArt, type OutfitArt, type PoseId, type RoomId } from "@/lib/rin/scene";
 
 /**
  * Azur Lane-style character stage: a still room (day/night crossfade, softly
@@ -70,23 +70,10 @@ const AVAILABLE_POSES: Record<OutfitArt, PoseId[]> = {
 };
 
 /** Changing clothes: sprites played when she takes this outfit off, and when she puts it on. */
-const twoStep = (o: OutfitArt) => ({
-  off: [`${o}-pose-change-off-1`, `${o}-pose-change-off-2`],
-  on: [`${o}-pose-change-on-1`, `${o}-pose-change-on-2`],
-});
-/** Costumes whose pictures are uploaded one by one: the new steps play as they arrive, the old two steps until then (see playable). */
 const costume = (o: OutfitArt) => ({
-  off: [...[1, 2, 3, 4].map((n) => `${o}-pose-off-${n}`), ...twoStep(o).off],
-  on: [...[1, 2, 3, 4].map((n) => `${o}-pose-on-${n}`), ...twoStep(o).on],
+  off: [1, 2, 3, 4].map((n) => `${o}-pose-off-${n}`),
+  on: [...[1, 2, 3, 4].map((n) => `${o}-pose-on-${n}`), `${o}-pose-change-on-2`],
 });
-/** Leaves out steps that have no picture yet, and the old steps once new ones exist. The old last look stays as the reveal. */
-export function playable(frames: string[], loaded: boolean[]): string[] {
-  const there = frames.filter((_, i) => loaded[i]);
-  return there.filter((key) => {
-    const old = key.match(/^(\w+)-pose-change-(?:(off)-\d|(on)-1)$/);
-    return !old || !there.some((other) => other.startsWith(`${old[1]}-pose-${old[2] ?? old[3]}-`));
-  });
-}
 const STRAPS = ["step-1", "strap-1", "step-3", "step-4", "step-5", "strap-2"].map((f) => `denim-pose-${f}`);
 const SKIRT = ["skirt-1", "skirt-2", "skirt-3", "skirt-4"].map((f) => `tee-pose-${f}`);
 const SHIRT = ["shirt-1", "shirt-2", "shirt-3", "shirt-4"].map((f) => `tee-pose-${f}`);
@@ -180,9 +167,10 @@ const outfitSprites = (outfit: OutfitArt) => [
 const pngSprites = new Set<string>();
 const spriteUrl = (key: string) => `/rin/sprite/${key}.${pngSprites.has(key) ? "png" : "webp"}`;
 /** Resolves to whether the sprite can be shown; a slow picture counts as there, and never blocks the change for long. */
-function loadSprite(key: string): Promise<boolean> {
+function loadSprite(key: string, priority: "high" | "low" = "high"): Promise<boolean> {
   const works = (type: "webp" | "png") => {
     const image = new Image();
+    image.fetchPriority = priority;
     image.src = `/rin/sprite/${key}.${type}`;
     return image.decode().then(() => true, () => false);
   };
@@ -197,6 +185,22 @@ function loadSprite(key: string): Promise<boolean> {
 /** A room whose picture is not uploaded yet shows the bedroom instead of a black screen. */
 function showBedroom(image: HTMLImageElement, time: "day" | "night") {
   if (!image.src.includes("/bedroom-")) image.src = `/rin/rooms/bedroom-${time}.webp`;
+}
+const loadRoom = (key: string) => {
+  const image = new Image();
+  image.src = `/rin/rooms/${key}.webp`;
+  return image.decode().catch(() => {});
+};
+/** The picture to show and the one fading out under it: a new one replaces the old only once it is loaded, so there is never a gap. */
+function useShown(key: string, load: (key: string) => Promise<unknown>) {
+  const [look, setLook] = useState<{ now: string; was: string | null }>({ now: key, was: null });
+  useEffect(() => {
+    let stopped = false;
+    load(key).then(() => { if (!stopped) setLook((l) => (l.now === key ? l : { now: key, was: l.now })); });
+    return () => { stopped = true; };
+  }, [key, load]);
+  // Always in the same order, so the fade is not restarted by moving the pictures around.
+  return { now: look.now, all: [look.now, look.was].filter((k): k is string => Boolean(k)).sort() };
 }
 /** Horizontal focus per room, so the open floor sits behind Rin. */
 const ROOM_FOCUS: Record<RoomId, string> = { kitchen: "44% 50%", bedroom: "47% 50%", bath: "50% 50%", living: "50% 50%", bar: "50% 50%", beach: "50% 50%", cafe: "60% 50%" };
@@ -447,18 +451,27 @@ export default function RinStage({
     // The sweater-loose and open-pajama stages have no changing frames: the clothes just slip.
     const slips = [from, to].some((o) => o === "casualloose" || o === "pajamasopen");
     const frames = reducedMotion || slips ? [] : changeFrames(from, to);
-    const timers: ReturnType<typeof setTimeout>[] = [];
     let stopped = false;
-    Promise.all([...frames, target].map(loadSprite)).then((loaded) => {
-      if (stopped) return;
-      let at = 0;
-      for (const key of playable(frames, loaded)) {
-        timers.push(setTimeout(() => setFrame(key), at));
-        at += frameMs(key);
+    let timer: ReturnType<typeof setTimeout>;
+    // All start loading now, but each plays as soon as it is there. One that does not exist is skipped.
+    const loads = frames.map((key) => loadSprite(key));
+    const reveal = loadSprite(target);
+    (async () => {
+      for (const [i, key] of frames.entries()) {
+        const there = await loads[i];
+        if (stopped) return;
+        if (!there) continue;
+        setFrame(key);
+        await new Promise<void>((done) => { timer = setTimeout(done, frameMs(key)); });
+        if (stopped) return;
       }
-      timers.push(setTimeout(() => { setChange(null); setFrame(null); setOffering(to === "giftwrap" && from !== to); }, at));
-    });
-    return () => { stopped = true; timers.forEach(clearTimeout); };
+      await reveal;
+      if (stopped) return;
+      setChange(null);
+      setFrame(null);
+      setOffering(to === "giftwrap" && from !== to);
+    })();
+    return () => { stopped = true; clearTimeout(timer); };
   }, [change, reducedMotion]);
 
   useEffect(() => {
@@ -470,7 +483,20 @@ export default function RinStage({
   const night = timeMode === "night" || (timeMode === "auto" && autoNight);
   const changeFrame = change ? frame ?? change.hold : offering ? OFFER : null;
   const active = changeFrame ?? sprite.key;
-  const sprites = [...new Set([...outfitSprites(art), ...(change ? [change.hold, ...changeFrames(change.from, change.to)] : [])])];
+  const look = useShown(active, loadSprite);
+  const place = useShown(`${room}-${night ? "night" : "day"}`, loadRoom);
+  // Once she is dressed, the rest of this outfit loads quietly, one by one.
+  useEffect(() => {
+    if (change) return;
+    let stopped = false;
+    const timer = setTimeout(async () => {
+      for (const key of outfitSprites(art)) {
+        if (stopped) return;
+        await loadSprite(key, "low");
+      }
+    }, 1500);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [art, change]);
 
   const strokeRef = useRef<{ x: number; y: number; at: number; length: number; zones: TouchZone[]; brushedAt: number } | null>(null);
   const zoneUnder = (event: React.PointerEvent) => {
@@ -517,29 +543,32 @@ export default function RinStage({
     : listening ? "rotate(1deg) translateY(0.3%)" : "none";
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-[#140c08]" data-room={room} data-time={night ? "night" : "day"} data-sprite={active} data-pose={pose ?? ""}>
+    <div className="absolute inset-0 overflow-hidden bg-[#140c08]" data-room={room} data-time={night ? "night" : "day"} data-sprite={look.now} data-pose={pose ?? ""}>
       {/* Room: never moves. Slight blur + dim so Rin reads as the subject. */}
-      {ROOMS.flatMap(({ id }) =>
-        (["day", "night"] as const).map((time) => (
+      <div className="absolute inset-0 isolate">
+        {place.all.map((key) => {
+          const [id, time] = key.split("-") as [RoomId, "day" | "night"];
+          return (
           <img
-            key={`${id}-${time}`}
-            src={`/rin/rooms/${id}-${time}.webp`}
+            key={key}
+            src={`/rin/rooms/${key}.webp`}
             // The ref catches a picture that failed before the page was ready to notice.
             ref={(image) => { if (image?.complete && !image.naturalWidth) showBedroom(image, time); }}
             onError={(event) => showBedroom(event.currentTarget, time)}
             alt=""
             aria-hidden="true"
             draggable={false}
-            fetchPriority={id === room ? "high" : "low"}
             className="absolute inset-0 h-full w-full scale-[1.04] select-none object-cover transition-opacity duration-[1200ms] ease-in-out"
             style={{
-              opacity: id === room && (time === "night") === night ? 1 : 0,
+              opacity: key === place.now ? 1 : 0,
+              zIndex: key === place.now ? 0 : 1,
               objectPosition: ROOM_FOCUS[id],
-              filter: `blur(2.5px) brightness(${night ? 0.82 : 0.9})`,
+              filter: `blur(2.5px) brightness(${time === "night" ? 0.82 : 0.9})`,
             }}
           />
-        )),
-      )}
+          );
+        })}
+      </div>
 
       {/* Rin */}
       <div className="pointer-events-none absolute inset-x-0 bottom-[-5%] top-[4%] flex justify-center">
@@ -555,18 +584,19 @@ export default function RinStage({
         >
           <div className="absolute inset-0 origin-bottom transition-transform duration-500 ease-out" style={{ transform: lightTransform }}>
             <div className={`absolute inset-0 origin-bottom ${speaking ? "rin-speaking" : ""}`}>
-              <div className="rin-breathe absolute inset-0 origin-bottom">
-              {sprites.map((key) => (
+              <div className="rin-breathe absolute inset-0 isolate origin-bottom">
+              {look.all.map((key) => (
                 <img
                   key={key}
                   src={spriteUrl(key)}
-                  fetchPriority={key === active ? "high" : "low"}
-                  alt={key === active ? "Rin, with long dark hair, a white streak in her bangs and round gold glasses" : ""}
-                  aria-hidden={key === active ? undefined : true}
+                  decoding="sync"
+                  alt={key === look.now ? "Rin, with long dark hair, a white streak in her bangs and round gold glasses" : ""}
+                  aria-hidden={key === look.now ? undefined : true}
                   draggable={false}
                   className="absolute inset-0 h-full w-full select-none object-contain object-bottom transition-[opacity,filter] duration-200 ease-out"
                   style={{
-                    opacity: key === active ? 1 : 0,
+                    opacity: key === look.now ? 1 : 0,
+                    zIndex: key === look.now ? 0 : 1,
                     filter: night
                       ? "brightness(0.8) sepia(0.32) saturate(1.12) hue-rotate(-6deg) drop-shadow(0 18px 30px rgba(0,0,0,0.35))"
                       : "brightness(1) sepia(0.08) saturate(1.04) drop-shadow(0 18px 30px rgba(0,0,0,0.22))",
