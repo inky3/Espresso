@@ -7,7 +7,7 @@ import { onAuthStateChanged, signInAnonymously, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import RinStage, { SUPPORTED_EXPRESSIONS, SUPPORTED_OUTFITS, SUPPORTED_POSES, type TimeMode } from "./rin-stage";
 import { RIBBON_MS, TOUCH_REACTIONS, type TouchId, type TouchKind, type TouchZone } from "@/lib/rin/touch";
-import { COZY_POSES, isNightAt, outfitArt, POSE_IDS, roomFor, ROOMS, type PoseId, type RoomId } from "@/lib/rin/scene";
+import { QUIET_POSES, isNightAt, outfitArt, POSE_IDS, roomFor, ROOMS, type PoseId, type RoomId } from "@/lib/rin/scene";
 import { sleepiness, type Needs } from "@/lib/rin/mind";
 
 /** *Narration* keeps its asterisks and is dim italic; her spoken words are bright gold. */
@@ -236,12 +236,13 @@ function RinPage() {
     return () => clearTimeout(timer);
   }, [characterExpression, manualExpression, messages, sending]);
 
-  // Left alone in her pajamas she gets cozy: every quiet 40 seconds she does something else for a while.
+  // Left alone in her pajamas (or waiting for him in her After Dark set) she does something else every quiet 40 seconds.
   const cozyRef = useRef<PoseId | null>(null);
   useEffect(() => {
-    if (characterOutfit !== "pajamas" || pose || sending || speaking || draft || touchLine || manualPose || manualExpression) return;
+    const quiet = QUIET_POSES[characterOutfit];
+    if (!quiet || pose || sending || speaking || draft || touchLine || manualPose || manualExpression) return;
     const timer = setTimeout(() => {
-      const others = COZY_POSES.filter((p) => p !== cozyRef.current);
+      const others = quiet.filter((p) => p !== cozyRef.current);
       cozyRef.current = others[Math.floor(Math.random() * others.length)];
       strikePose(cozyRef.current, 12_000);
     }, 40_000);
