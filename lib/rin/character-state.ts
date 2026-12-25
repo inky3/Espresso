@@ -53,7 +53,11 @@ export function deriveRinState(
   let expressionReason = "Default conversational state";
   let reactionPose: RinReactionPoseId | null = null;
 
-  if (/(^|\b)(hello|hi|hey|good morning|good afternoon|good evening)(\b|$)|สวัสดี|หวัดดี/i.test(context)) {
+  if (/(not alright|not okay|not ok|feel(?:ing)? (?:down|sad|low|bad)|i'?m (?:tired|exhausted|sad|stressed|worried|anxious)|i am (?:a little tired|a bit tired|feeling tired|tired|exhausted|sad|stressed|worried|anxious)|worr(y|ied)|sad|stress(?:ed)?|anxious|afraid|เหนื่อย|เครียด|กังวล|เสียใจ|ไม่ไหว|ไม่โอเค|ไม่สบายใจ)/i.test(context)) {
+    expression = "concerned";
+    reactionPose = "hands";
+    expressionReason = "Supportive response to the user's difficult moment";
+  } else if (/(^|\b)(hello|hi|hey|good morning|good afternoon|good evening)(\b|$)|สวัสดี|หวัดดี/i.test(context)) {
     expression = "smile";
     reactionPose = "wave";
     expressionReason = "Greeting";
@@ -61,10 +65,6 @@ export function deriveRinState(
     expression = "embarrassed";
     reactionPose = "cheeks";
     expressionReason = "Embarrassed or shy tone";
-  } else if (/(not alright|not okay|not ok|feel(?:ing)? (?:down|sad|low|bad)|i'?m (?:tired|exhausted|sad|stressed|worried|anxious)|i am (?:a little tired|a bit tired|feeling tired|tired|exhausted|sad|stressed|worried|anxious)|worr(y|ied)|sad|stress(?:ed)?|anxious|afraid|เหนื่อย|เครียด|กังวล|เสียใจ|ไม่ไหว|ไม่โอเค|ไม่สบายใจ)/i.test(context)) {
-    expression = "concerned";
-    reactionPose = "hands";
-    expressionReason = "Supportive response to the user's difficult moment";
   } else if (/(confus(?:ed|ing)|don't understand|do not understand|not sure what|งง|ไม่เข้าใจ)/i.test(context)) {
     expression = "curious";
     reactionPose = "chin";

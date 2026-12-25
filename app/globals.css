@@ -59,11 +59,9 @@ body {
 
 /* Rin's reply motion: animate only the transparent character sprite, never the room. */
 @keyframes rin-speaking {
-  0%, 100% { transform: translateY(0) scale(1, 1); }
-  22% { transform: translateY(-4px) scale(1.006, 1.012); }
-  48% { transform: translateY(-1px) scale(1.01, 1.006); }
-  74% { transform: translateY(-3px) scale(1.005, 1.01); }
+  0%, 100% { transform: none; }
+  42% { transform: rotate(-0.35deg) scaleY(1.003); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .rin-speaking { animation: rin-speaking 1.25s ease-in-out infinite; }
+  .rin-speaking { animation: rin-speaking 850ms ease-in-out both; }
 }

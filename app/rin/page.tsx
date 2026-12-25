@@ -8,6 +8,7 @@ import { auth } from "@/lib/firebase";
 import RinStage, { SUPPORTED_EXPRESSIONS, SUPPORTED_OUTFITS, SUPPORTED_POSES, type TimeMode } from "./rin-stage";
 import { RIBBON_MS, TOUCH_REACTIONS, type TouchId, type TouchKind, type TouchZone } from "@/lib/rin/touch";
 import { QUIET_POSES, isNightAt, outfitArt, POSE_IDS, roomFor, ROOMS, type PoseId, type RoomId } from "@/lib/rin/scene";
+import { planDelivery, type ReplyBeat } from "@/lib/rin/delivery";
 import { sleepiness, type Needs } from "@/lib/rin/mind";
 
 /** *Narration* keeps its asterisks and is dim italic; her spoken words are bright gold. */
@@ -99,40 +100,16 @@ function RinPage() {
   const poseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const conversationEndRef = useRef<HTMLDivElement>(null);
-  const hopTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const speakingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const revealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [visibleEnd, setVisibleEnd] = useState<number | null>(null);
 
   const hop = (strength = 1) => setHopSignal((current) => ({ id: current.id + 1, strength }));
-  const clearHops = () => {
-    hopTimersRef.current.forEach(clearTimeout);
-    hopTimersRef.current = [];
-  };
-  // Azur Lane-style: one hop as she starts speaking, then a smaller one on up to two later sentences.
-  const speak = (text: string) => {
-    clearHops();
-    if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current);
-    setSpeaking(true);
-    // Text-only speech animation: keep Rin moving while the reply is being read.
-    const speakingDuration = Math.min(12_000, Math.max(1_800, text.length * 42));
-    speakingTimerRef.current = setTimeout(() => setSpeaking(false), speakingDuration);
-    hop(1);
-    const sentences = text.split(/(?<=[.!?。！？])\s+/).filter(Boolean);
-    let elapsed = 0;
-    sentences.slice(0, 3).forEach((sentence, index) => {
-      elapsed += Math.min(2400, Math.max(700, sentence.length * 45));
-      if (index < 2 && index < sentences.length - 1) {
-        hopTimersRef.current.push(setTimeout(() => hop(0.55), elapsed));
-      }
-    });
-  };
-
   useEffect(() => {
-    conversationEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, sending, chatOpen, touchLine]);
+    conversationEndRef.current?.scrollIntoView({ behavior: visibleEnd !== null || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "end" });
+  }, [messages, sending, chatOpen, touchLine, visibleEnd]);
 
   useEffect(() => () => {
-    hopTimersRef.current.forEach(clearTimeout);
-    if (speakingTimerRef.current) clearTimeout(speakingTimerRef.current);
+    if (revealTimer.current !== null) clearTimeout(revealTimer.current);
     if (poseTimerRef.current) clearTimeout(poseTimerRef.current);
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
   }, []);
@@ -144,51 +121,49 @@ function RinPage() {
     poseTimerRef.current = setTimeout(() => setPose(null), holdMs);
   };
 
-  // Typing effect: the reply appears word by word; each beat (sentence group) can bring its own face or pose.
-  const revealTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const revealingRef = useRef<{ index: number; text: string } | null>(null);
   const finishReveal = () => {
-    revealTimersRef.current.forEach(clearTimeout);
-    revealTimersRef.current = [];
-    const pending = revealingRef.current;
-    revealingRef.current = null;
-    if (pending) setMessages((current) => current.map((m, i) => (i === pending.index ? { ...m, content: pending.text } : m)));
+    if (revealTimer.current !== null) clearTimeout(revealTimer.current);
+    revealTimer.current = null;
+    setVisibleEnd(null);
+    setSpeaking(false);
   };
-  const deliver = (data: { text: string; outfit?: unknown; expression?: unknown; pose?: unknown; reactionPose?: unknown; room?: unknown; beats?: unknown; needs?: unknown }) => {
+  const deliver = (data: { text: string; outfit?: unknown; expression?: unknown; pose?: unknown; reactionPose?: unknown; room?: unknown; beats?: ReplyBeat[]; needs?: unknown }) => {
     finishReveal();
     if (data.needs && typeof data.needs === "object") setNeeds(data.needs as Needs);
+    setMessages(current => [...current, { role: "assistant", content: data.text }]);
+    if (poseTimerRef.current) clearTimeout(poseTimerRef.current);
+    setPose(null);
     applyRinChoices(data);
-    speak(data.text);
-    const beats = (Array.isArray(data.beats) && data.beats.length ? data.beats : [{ text: data.text }]) as { text: string; expression?: string; pose?: string }[];
-    let index = -1;
-    setMessages((current) => { index = current.length; return [...current, { role: "assistant", content: "" }]; });
-    revealingRef.current = { text: data.text, get index() { return index; } };
-    const words = beats.reduce((n, b) => n + b.text.split(/\s+/).filter(Boolean).length, 0);
-    const perWord = Math.min(70, Math.max(25, 5000 / Math.max(1, words)));
-    let shown = "";
-    let delay = 0;
-    const at = (ms: number, fn: () => void) => revealTimersRef.current.push(setTimeout(fn, ms));
-    beats.forEach((beat, i) => {
-      if (i > 0) {
-        delay += 300;
-        at(delay, () => {
-          const manual = manualRef.current;
-          if (beat.expression && !manual.expression) setCharacterExpression(beat.expression);
-          if (beat.pose && (POSE_IDS as readonly string[]).includes(beat.pose) && !manual.pose) strikePose(beat.pose as PoseId);
-          hop(0.45);
-        });
+    const beats = data.beats?.length ? data.beats : [{ text: data.text }];
+    const showBeat = (beat: ReplyBeat) => {
+      const manual = manualRef.current;
+      if (beat.expression && !manual.expression) {
+        setCharacterExpression(beat.expression);
+        if (!manual.pose) setPose(null);
       }
-      for (const piece of beat.text.split(/(\s+)/)) {
-        shown += piece;
-        if (!piece.trim()) continue;
-        delay += perWord + (/[.!?。！？]$/.test(piece) ? 180 : 0);
-        const snapshot = shown;
-        at(delay, () => {
-          setMessages((current) => current.map((m, j) => (j === index ? { ...m, content: snapshot.trimStart() } : m)));
-        });
+      if (beat.pose && !manual.pose && (POSE_IDS as readonly string[]).includes(beat.pose)) {
+        strikePose(beat.pose as PoseId);
       }
-    });
-    at(delay + 50, finishReveal);
+    };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      beats.slice(1).forEach(showBeat);
+      return;
+    }
+    const { cues, duration } = planDelivery(beats);
+    const start = performance.now();
+    let cursor = 0;
+    setSpeaking(true);
+    const tick = () => {
+      const elapsed = performance.now() - start;
+      while (cursor < cues.length && cues[cursor].at <= elapsed) {
+        const cue = cues[cursor++];
+        if (cursor > 1 && cue.beat) showBeat(cue.beat);
+      }
+      if (elapsed >= duration) return finishReveal();
+      setVisibleEnd(cues[cursor - 1]?.end ?? 0);
+      revealTimer.current = setTimeout(tick, Math.max(24, (cues[cursor]?.at ?? duration) - elapsed));
+    };
+    tick();
   };
 
   // Touching her: she reacts at once, and her next reply knows about it.
@@ -205,9 +180,9 @@ function RinPage() {
   };
   const onTouch = (zone: TouchZone, kind: TouchKind) => {
     // Her words come first: no reactions over a reply that is on its way or being typed out.
-    if (sending || (revealingRef.current && zone !== "ribbon")) return false;
+    if (sending || (revealTimer.current && zone !== "ribbon")) return false;
     // The ribbon is offered while her reply is still being typed out: pulling it finishes the reply.
-    if (revealingRef.current) finishReveal();
+    if (revealTimer.current) finishReveal();
     const id = `${kind}-${zone}` as TouchId;
     const { face, pose: touchPose, lines } = TOUCH_REACTIONS[id];
     if (touchesRef.current.at(-1) !== id) touchesRef.current = [...touchesRef.current, id].slice(-4);
@@ -277,13 +252,10 @@ function RinPage() {
     if (chosenExpression && !manual.expression) setCharacterExpression(chosenExpression);
     // Rin's own pose always plays; automatic reaction poses at most once every 3 replies, so she doesn't fidget.
     repliesSincePoseRef.current += 1;
-    // Seduce reactions to her own flirty reply aren't rate-limited.
     const reaction = typeof data.reactionPose === "string" ? data.reactionPose : null;
-    const wantedPose = typeof data.pose === "string" ? data.pose : reaction && (repliesSincePoseRef.current >= 3 || reaction.startsWith("seduce")) ? reaction : null;
+    const wantedPose = typeof data.pose === "string" ? data.pose : repliesSincePoseRef.current >= 3 ? reaction : null;
     if (wantedPose && (POSE_IDS as readonly string[]).includes(wantedPose) && !manual.pose) {
-      // Hold the pose while her reply is being typed out, not just a few seconds.
-      const text = typeof (data as { text?: unknown }).text === "string" ? (data as { text: string }).text : "";
-      strikePose(wantedPose as PoseId, Math.min(12_000, Math.max(4500, text.length * 50)));
+      strikePose(wantedPose as PoseId);
       repliesSincePoseRef.current = 0;
     }
     if (typeof data.room === "string" && ROOMS.some((r) => r.id === data.room)) setRoom(data.room as RoomId);
@@ -606,7 +578,7 @@ function RinPage() {
                   expression={sending && !manualExpression ? "thinking" : characterExpression}
                   speaking={speaking}
                   listening={Boolean(draft.trim()) && !sending && !speaking}
-                  pose={manualPose ?? (sending ? "chin" : pose)}
+                  pose={manualPose ?? (manualExpression ? null : sending ? "chin" : pose)}
                   hopSignal={hopSignal}
                   timeMode={timeMode}
                   onTouch={onTouch}
@@ -691,7 +663,7 @@ function RinPage() {
                 ) : messages.map((message, index) => (
                   <div key={index} className={message.role === "user" ? "flex justify-end" : "flex justify-start"}>
                     <div className={message.role === "user" ? "max-w-[88%] rounded-2xl rounded-br-md bg-[#c6a45b]/15 px-4 py-3 text-sm leading-6 text-zinc-100 max-lg:bg-[#4a3b1c]/85 max-lg:backdrop-blur-md" : "max-w-[92%] rounded-2xl rounded-bl-md border border-white/[0.07] bg-white/[0.035] px-4 py-3 whitespace-pre-wrap text-sm leading-6 text-zinc-200 max-lg:bg-[#121014]/80 max-lg:backdrop-blur-md"}>
-                      {renderMessage(message.content, message.role === "assistant")}
+                      {renderMessage(index === messages.length - 1 && visibleEnd !== null ? message.content.slice(0, visibleEnd) : message.content, message.role === "assistant")}
                       {message.role === "assistant" && message.content && (
                         <div className="mt-1.5 flex gap-0.5" aria-label="Rate this reply">
                           {[1, 2, 3, 4, 5].map((star) => (

@@ -455,6 +455,11 @@ export function parseDirectives(reply: string): { text: string; outfit?: Wardrob
   beats[beats.length - 1].text = beats[beats.length - 1].text.trimEnd();
   const kept = beats.filter((b, i) => i === 0 || b.text.trim());
   kept[0].text = kept[0].text.replace(/^(\*[^*\n]+\*)[ \t]+(?=\S)/, "$1\n\n");
-  const text = kept.map((b) => b.text).join("").replace(/\n{3,}/g, "\n\n").trim();
+  // Normalize across a cue boundary too, keeping the reveal offsets identical to history.
+  for (let i = 1; i < kept.length; i++) {
+    const trailing = kept[i - 1].text.match(/\n+$/)?.[0].length ?? 0;
+    if (trailing) kept[i].text = kept[i].text.replace(/^\n+/, lines => lines.slice(0, 2 - trailing));
+  }
+  const text = kept.map((b) => b.text).join("").trim();
   return { text, outfit, expression: kept[0].expression, pose: kept[0].pose, room, beats: kept };
 }

@@ -12,7 +12,7 @@ export const maxDuration = 60;
 const GREETING_AFTER_MS = 3 * 60 * 60 * 1000;
 const CYDONIA = "thedrummer/cydonia-24b-v4.1";
 /** Sent after the chat history: old replies pull a small model back into their rhythm unless the newest instruction says otherwise. */
-const STYLE_REMINDER = `Now reply as Rin. First feel what his last message does to you, then answer that exact message with it. Write three to five paragraphs that move between *third-person narration of what Rin does, notices and keeps to herself* and her spoken words; every bit of narration goes inside *asterisks*, everything she says aloud stays outside them, and he is always "you", never "he" or "him"; go shorter only when a short line would hit harder. Do not copy the shape, opening, gestures or phrases of your earlier replies, and do not play it safe or polite. If he needs real help, be correct and useful first. Do not mention this note.`;
+const STYLE_REMINDER = `Answer his latest message in his language. Let Rin's opinion or a specific detail come through. Keep small exchanges short. For real help, lead with the useful answer. Skip narration unless it adds subtext, and put any narration in *third person* addressing him as "you". Avoid repeating your last opening, gesture or follow-up. Place expression cues where the feeling changes. Never mention this note.`;
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function awayText(lastActiveAt: number) {
@@ -114,8 +114,6 @@ async function saveWorn(uid: string, token: string, worn: Worn[]) {
     return false;
   }
 }
-
-const TEASING_FACES = ["teasing-1", "teasing-2", "teasing-3", "flustered-teasing"];
 
 /** Background pass: asks the model how the story, mood and memory change after this exchange. Returns undefined on failure. */
 async function reflect(input: { story: string; facts: Fact[]; mood: Mood; recent: Msg[] }) {
@@ -315,17 +313,16 @@ ${wornSection(worn)}`;
       const knownAuto = typeof sceneObj.autoOutfit === "string" ? sceneObj.autoOutfit : undefined;
       if (knownAuto && (WARDROBE as readonly string[]).includes(knownAuto)) suggestedOutfit = knownAuto as WardrobeId;
     }
-    // One state per reply: Rin's own face/pose first, else a reaction to what the user said.
+    // A later line should never decide how she looks at the start of a reply.
     const reaction = greeting ? null : deriveRinState(lastUser, reply);
-    // Face priority: Rin's own choice > a clear reaction to his message > her current mood (never a blank reset).
-    // If she didn't tag a face, read her own words: a flirty or dirty reply gets a teasing face and maybe a seduce pose.
-    const seductive = !greeting && (DIRTY.test(reply) || /seduc|kiss|naughty|bit(e|ing) (my|your) lip|closer to you/i.test(reply));
     const provoked = !greeting && (Boolean(body?.scene?.touches?.length) || DIRTY.test(lastUser) || /\b(flirt|kiss|sexy|hot|cute|beautiful|gorgeous|pretty|blush|shy|peel|hug|touch|strok)|สวย|น่ารัก|จูบ|กอด/i.test(lastUser));
     const settle = (face?: string) => settleFace(face, comfortable && !outfit, provoked);
     const expression = settle(parsed.expression
-      ?? (seductive ? TEASING_FACES[Math.floor(Math.random() * TEASING_FACES.length)] : reaction && reaction.expression !== "neutral" ? reaction.expression : moodFace(mood)));
+      ?? (reaction && reaction.expression !== "neutral" ? reaction.expression : moodFace(mood)));
     const pose = parsed.pose;
-    const reactionPose = pose ? undefined : seductive ? `seduce-${1 + Math.floor(Math.random() * 3)}` : reaction?.reactionPose ?? undefined;
+    // A pose replaces the whole face sprite. Only infer one for untagged replies.
+    const reactionPose = parsed.beats.some((beat) => beat.expression || beat.pose)
+      ? undefined : reaction?.reactionPose ?? undefined;
     const exchange = greeting ? `Rin (spoke first): ${reply.slice(0, 500)}` : `You: ${lastUser.slice(0, 350)}\nRin: ${reply.slice(0, 500)}`;
     const trace = [memory.trace, exchange].filter(Boolean).join("\n\n").slice(-10000);
     const lastUserMessage = [...messages].reverse().find((message: any) => message.role === "user");

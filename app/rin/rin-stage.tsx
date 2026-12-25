@@ -9,7 +9,7 @@ import { isNightAt, outfitArt, type OutfitArt, type PoseId, type RoomId } from "
 /**
  * Azur Lane-style character stage: a still room (day/night crossfade, softly
  * blurred) with Rin as a separate cut-out sprite on top. Only Rin moves:
- * gentle breathing while idle, a small hop when she speaks, a light motion
+ * gentle breathing while idle, a subtle shift when she speaks, a light motion
  * for each feeling, and a full pose image for strong moments.
  */
 
@@ -432,10 +432,9 @@ export default function RinStage({
   const feeling = pose ? POSE_FEELING[pose] : expression;
   const motion = LIGHT_MOTION[feeling];
 
-  // A little extra bounce when she becomes happy/surprised, or strikes a pose.
+  // Reserve jumps for excitement and surprise.
   useEffect(() => {
-    if (pose) hopRefFn.current(0.7);
-    else if (motion?.hop) hopRefFn.current(motion.hop);
+    if (motion?.hop && (!pose || pose === "cheer")) hopRefFn.current(motion.hop);
   }, [feeling, pose, motion?.hop]);
 
   const sprite = spriteFor(outfit, expression, pose);
@@ -595,7 +594,7 @@ export default function RinStage({
           onPointerCancel={() => { strokeRef.current = null; }}
         >
           <div className="absolute inset-0 origin-bottom transition-transform duration-500 ease-out" style={{ transform: lightTransform }}>
-            <div className={`absolute inset-0 origin-bottom ${speaking ? "rin-speaking" : ""}`}>
+            <div className={`absolute inset-0 origin-bottom ${speaking && !poseArt && !motion?.hop && !/concerned|worried|sad|depressed|tired|sleepy/.test(feeling) ? "rin-speaking" : ""}`}>
               <div className="rin-breathe absolute inset-0 isolate origin-bottom">
               {look.all.map((key) => (
                 <img
